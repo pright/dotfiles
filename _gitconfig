@@ -5,6 +5,7 @@
 	sslVerify = false
 [push]
 	default = simple
+	# default = matching
 [branch]
 	autosetuprebase = always
 [diff]
@@ -15,3 +16,5 @@
     tool = meld
 [mergetool]
     prompt = false
+[github]
+	user = pright.xj@gmail.com
