@@ -9,12 +9,16 @@
 [branch]
 	autosetuprebase = always
 [diff]
-    tool = meld
+	tool = meld
 [difftool]
-    prompt = false
+	prompt = false
 [merge]
-    tool = meld
+	tool = meld
 [mergetool]
-    prompt = false
+	prompt = false
 [github]
 	user = pright
+#[gc]
+	#auto = 0
+[alias]
+	pullall = "!f(){ git pull \"$@\" && git submodule update --init --recursive; }; f"
