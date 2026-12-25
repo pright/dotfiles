@@ -1,4 +1,3 @@
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " Global settings
 " Use Vim settings, rather than Vi settings (much better!).
 " This must be first, because it changes other options as a side effect.
@@ -33,12 +32,6 @@ set expandtab
 set tabstop=4
 set shiftwidth=4
 set softtabstop=4
-"set noexpandtab
-"set tabstop=8
-"set shiftwidth=8
-"set softtabstop=8
-"set copyindent
-"set preserveindent
 
 " Place 'case' label 0 characters from switch's indent
 set cinoptions+=:0
@@ -47,8 +40,6 @@ set cinoptions+=:0
 let &termencoding=&encoding
 set fileencoding=utf-8
 set fileencodings=ucs-bom,utf-8,cp936,gb18030,big5,euc-jp,euc-kr,latin1
-"set fileencoding=cp936
-"set fileencodings=cp936,ucs-bom,utf-8
 set encoding=utf-8
 
 set updatetime=100
@@ -123,8 +114,10 @@ if !exists(":DiffOrig")
                 \ | wincmd p | diffthis
 endif
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " vim-plug
+if empty(globpath(&runtimepath, 'autoload/plug.vim'))
+    finish
+endif
 call plug#begin('~/.vim/plugged')
 
 " My plugins
@@ -137,17 +130,11 @@ Plug 'pright/vimcdoc'
 Plug 'vim-scripts/stlrefvim'
 
 " general utils
-"Plug 'vim-scripts/Vimball'
 Plug 'vim-scripts/grep.vim'
 Plug 'mileszs/ack.vim'
 Plug 'vim-scripts/YankRing.vim'
 Plug 'easymotion/vim-easymotion'
-"Plug 'Lokaltog/vim-powerline', { 'branch': 'develop' }
 Plug 'vim-airline/vim-airline'
-"Plug 'vim-airline/vim-airline-themes'
-"Plug 'vim-scripts/genutils' | Plug 'vim-scripts/lookupfile'
-"Plug 'vim-scripts/Command-T'
-"Plug 'vim-scripts/L9' | Plug 'vim-scripts/FuzzyFinder'
 Plug 'junegunn/fzf', { 'dir': '~/.fzf', 'do': './install --all' }
 Plug 'junegunn/fzf.vim'
 Plug 'vim-scripts/visSum.vim'
@@ -172,55 +159,33 @@ Plug 'glts/vim-magnum' | Plug 'glts/vim-radical'
 " programming
 Plug 'vim-scripts/TaskList.vim'
 Plug 'vim-scripts/a.vim', { 'for': ['c', 'cpp'] }
-"Plug 'pright/c.vim'
 Plug 'mbbill/echofunc'
 Plug 'vim-scripts/DoxygenToolkit.vim'
 Plug 'scrooloose/nerdcommenter'
 Plug 'pright/CCTree'
-"Plug 'pright/stl-tags'
-"Plug 'pright/glibc-tags'
-"Plug 'pright/mytags'
 Plug 'vim-scripts/OmniCppComplete', { 'for': ['c', 'cpp'] }
 Plug 'davidhalter/jedi-vim', { 'do': 'git submodule update --init', 'for': 'python' }
-"Plug 'vim-scripts/clang-complete'
-"Plug 'Valloric/YouCompleteMe'
-"Plug 'vim-scripts/code_complete'
 Plug 'vim-scripts/pep8'
 Plug 'MarcWeber/vim-addon-mw-utils' | Plug 'tomtom/tlib_vim' | Plug 'garbas/vim-snipmate'
 Plug 'pright/vim-snippets'
-"Plug 'drmingdrmer/xptemplate'
-"Plug 'vim-scripts/UltiSnips'
 Plug 'tpope/vim-fugitive'
 if has('nvim') || has('patch-8.0.902')
     Plug 'mhinz/vim-signify'
 else
     Plug 'mhinz/vim-signify', { 'tag': 'legacy' }
 endif
-"Plug 'vim-scripts/minibufexpl.vim'
-"Plug 'vim-scripts/bufexplorer.zip'
 Plug 'scrooloose/nerdtree', { 'on': 'NERDTreeToggle' }
-"Plug 'vim-scripts/taglist.vim'
 Plug 'majutsushi/tagbar', { 'on': 'TagbarToggle' }
-"Plug 'pright/winmanager--Fox'
 Plug 'elzr/vim-json', { 'for': 'json' }
 Plug 'godlygeek/tabular' | Plug 'plasticboy/vim-markdown', { 'for': 'markdown' }
 Plug 'mattn/emmet-vim'
-"Plug 'scrooloose/syntastic'
-"Plug 'ludovicchabant/vim-gutentags'
-"Plug 'w0rp/ale'
 Plug 'michaeljsmith/vim-indent-object'
 Plug 'tpope/vim-sleuth'
 Plug 'rust-lang/rust.vim'
 Plug 'will133/vim-dirdiff'
-" Plug 'prabirshrestha/vim-lsp'
-" Plug 'mattn/vim-lsp-settings'
-" Plug 'prabirshrestha/asyncomplete.vim'
-" Plug 'prabirshrestha/asyncomplete-lsp.vim'
-" Plug 'neoclide/coc.nvim', {'branch': 'release'}
 
 call plug#end()
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " Color
 if $TERM!="linux"
     if !has("gui_running")
@@ -232,43 +197,27 @@ if $TERM!="linux"
     endif
 
     set background=dark
-    colorscheme peaksea
-else
+    if !empty(globpath(&runtimepath, 'colors/peaksea.vim'))
+        colorscheme peaksea
+    endif
+elseif !empty(globpath(&runtimepath, 'colors/blackboard.vim'))
     colorscheme blackboard
 endif
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " QuickFix
 nnoremap <silent> <leader>n :cn<CR>
 nnoremap <silent> <leader>p :cp<CR>
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " vimcdoc
 " Set the language in help files
 set helplang=cn
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " NerdTree
 let NERDTreeWinPos="left"
 nnoremap <silent> <F3> :NERDTreeToggle<CR>
 
-
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-"" taglist
-"let Tlist_Show_One_File=1
-"let Tlist_Exit_OnlyWindow=1
-"let Tlist_Use_Right_Window=1
-"nnoremap <silent> <F3> :TlistToggle<CR>
-
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-"" winmanager
-"let g:winManagerWindowLayout='FileExplorer|TagList'
-"let g:winManagerOnRightSide=1
-"nnoremap <silent> wm :WMToggle<CR>
-
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" cscope
-if has("cscope")
+"" cscope
+if has('cscope') && executable('cscope')
     set csprg=cscope
     set csto=0
     set cst
@@ -277,43 +226,43 @@ if has("cscope")
     if filereadable("cscope.out")
         cs add cscope.out
         " else add database pointed to by environment
-    elseif $CSCOPE_DB != ""
-        cs add $CSCOPE_DB
+    elseif filereadable($CSCOPE_DB)
+        execute 'cs add' fnameescape($CSCOPE_DB)
     endif
     set csverb
+    set cscopequickfix=s-,c-,d-,i-,t-,e-
+    nnoremap <C-_>s :cs find s <C-R>=expand("<cword>")<CR><CR>
+    nnoremap <C-_>g :cs find g <C-R>=expand("<cword>")<CR><CR>
+    nnoremap <C-_>c :cs find c <C-R>=expand("<cword>")<CR><CR>
+    nnoremap <C-_>t :cs find t <C-R>=expand("<cword>")<CR><CR>
+    nnoremap <C-_>e :cs find e <C-R>=expand("<cword>")<CR><CR>
+    nnoremap <C-_>f :cs find f <C-R>=expand("<cfile>")<CR><CR>
+    nnoremap <C-_>i :cs find i ^<C-R>=expand("<cfile>")<CR>$<CR>
+    nnoremap <C-_>d :cs find d <C-R>=expand("<cword>")<CR><CR>
 endif
-:set cscopequickfix=s-,c-,d-,i-,t-,e-
-nmap <C-_>s :cs find s <C-R>=expand("<cword>")<CR><CR>
-nmap <C-_>g :cs find g <C-R>=expand("<cword>")<CR><CR>
-nmap <C-_>c :cs find c <C-R>=expand("<cword>")<CR><CR>
-nmap <C-_>t :cs find t <C-R>=expand("<cword>")<CR><CR>
-nmap <C-_>e :cs find e <C-R>=expand("<cword>")<CR><CR>
-nmap <C-_>f :cs find f <C-R>=expand("<cfile>")<CR><CR>
-nmap <C-_>i :cs find i ^<C-R>=expand("<cfile>")<CR>$<CR>
-nmap <C-_>d :cs find d <C-R>=expand("<cword>")<CR><CR>
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " ctags
-if filereadable("tags")
-    set tags+=tags
+set tags=./tags;,tags;
+if executable('update_tags')
+    if has('cscope') && executable('cscope')
+        nnoremap <silent> <leader>u :AsyncRun -silent -post=:cs\ reset update_tags<CR>
+        nnoremap <silent> <leader><leader>u :!update_tags<CR>:cs reset<CR><CR>
+    else
+        nnoremap <silent> <leader>u :AsyncRun -silent update_tags<CR>
+        nnoremap <silent> <leader><leader>u :!update_tags<CR>
+    endif
 endif
 
-nnoremap <silent> <leader>u :AsyncRun -silent -post=:cs\ reset update_tags<CR>
-nnoremap <silent> <leader><leader>u :!update_tags<CR>:cs reset<CR><CR>
-
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" minibufexpl
-"let g:miniBufExplMapCTabSwitchBufs=1
-"let g:miniBufExplMapWindowNavVim=1
-"let g:miniBufExplMapWindowNavArrows=1
-"let g:miniBufExplModSelTarget=1
-"let g:miniBufExplForceSyntaxEnable = 1
-
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " a.vim
 nnoremap <silent> <leader>a :A<CR>
+" Remove a.vim's insert mappings after lazy loading so Space is immediate.
+augroup vimrc_alternate
+    autocmd!
+    autocmd User a.vim silent! iunmap <leader>ih
+    autocmd User a.vim silent! iunmap <leader>is
+    autocmd User a.vim silent! iunmap <leader>ihn
+augroup END
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " grep.vim
 if !executable('ag')
     let Grep_Default_Filelist = '*.c *.cpp *.h *.S'
@@ -322,7 +271,6 @@ if !executable('ag')
     nnoremap <silent> <F5> :Rgrep<CR>
 endif
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " ack.vim
 if executable('ag')
     "let g:ackprg = 'ag --vimgrep'
@@ -331,7 +279,6 @@ if executable('ag')
     nnoremap <F5> :Ack!<Space><C-R><C-W>
 endif
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " OmniCppComplete
 let OmniCpp_GlobalScopeSearch = 1
 let OmniCpp_NamespaceSearch = 1
@@ -345,63 +292,19 @@ let OmniCpp_MayCompleteScope = 1
 set foldmethod=syntax
 set foldlevel=100
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" echofunc
-let g:EchoFuncKeyPrev="<C-p>"
-let g:EchoFuncKeyNext="<C-n>"
-
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" lookupfile
-"let g:LookupFile_MinPatLength = 2               "最少输入2个字符才开始查找
-"let g:LookupFile_PreserveLastPattern = 0        "不保存上次查找的字符串
-"let g:LookupFile_PreservePatternHistory = 1     "保存查找历史
-"let g:LookupFile_AlwaysAcceptFirst = 1          "回车打开第一个匹配项目
-"let g:LookupFile_AllowNewFiles = 0              "不允许创建不存在的文件
-"if filereadable("./filenametags")                "设置tag文件的名字
-"let g:LookupFile_TagExpr = '"./filenametags"'
-"endif
-
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " DoxygenToolkit
-"let g:DoxygenToolkit_briefTag_pre="@Synopsis "
-"let g:DoxygenToolkit_paramTag_pre="@Param "
-"let g:DoxygenToolkit_returnTag="@Returns "
-"let g:DoxygenToolkit_blockHeader="--------------------------------------------------------------------------"
-"let g:DoxygenToolkit_blockFooter="----------------------------------------------------------------------------"
 let g:DoxygenToolkit_authorName="pright"
-"let g:DoxygenToolkit_licenseTag="My own license"   <-- !!! Does not end with "\<enter>"
-let g:doxygenToolkit_briefTag_funcName="yes"
+let g:DoxygenToolkit_briefTag_funcName="yes"
 nnoremap <silent> <leader>da :DoxAuthor<CR>
 nnoremap <silent> <leader>df :Dox<CR>
 nnoremap <silent> <leader>db :DoxBlock<CR>
 nnoremap <silent> <leader>dc O/** */<Left><Left>
 
-
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" FuzzyFinder
-"let g:fuf_modesDisable = []
-"let g:fuf_mrufile_maxItem = 400
-"let g:fuf_mrucmd_maxItem = 400
-"nnoremap <silent> <leader>f :FufFile<CR>
-"nnoremap <silent> <leader>F :FufCoverageFile<CR>
-"nnoremap <silent> <leader>t :FufBufferTag<CR>
-"nnoremap <silent> <leader>T :FufTag<CR>
-"nnoremap <silent> <leader>r :FufMruFileInCwd<CR>
-"nnoremap <silent> <leader>R :FufMruFile<CR>
-"nnoremap <silent> <leader>u :FufBuffer<CR>
-"nnoremap <silent> <leader>a :FufBookmarkFileAdd<CR>
-"nnoremap <silent> <leader>b :FufBookmarkFile<CR>
-"nnoremap <silent> <leader>d :FufDir<CR>
-"nnoremap <silent> <leader>] :FufTagWithCursorWord!<CR>
-
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 "" YankRing
 let g:yankring_history_file = '.yankring_history'
 nnoremap <silent> <F6> :YRShow<CR>
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " CCTree
-"let g:CCTreeCscopeDb = "cscope.out"
 " using my own command to generate cctree.out because cctree cannot parse the
 " one which ccglue generates.
 nnoremap <silent> <F10> :MyCCTreeLoadXRefDB<CR>
@@ -419,52 +322,34 @@ function! MyCCTreeLoadDBFunc(rebuild)
     endif
 endfunction
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " tagbar
 let g:tagbar_sort = 0
 let g:tagbar_left = 0
 nnoremap <silent> <F4> :TagbarToggle<CR>
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " TaskList
 let g:tlWindowPosition = 1
 map <leader>l <Plug>TaskList
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
+let g:jedi#goto_assignments_command = '<leader>jg'
+let g:jedi#usages_command = '<leader>jn'
+let g:jedi#rename_command = '<leader>jr'
+let g:jedi#goto_command = '<leader>jd'
+let g:jedi#goto_stubs_command = '<leader>js'
+
 " pep8
 let g:pep8_map='<leader>8'
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " gist-vim
 let g:gist_detect_filetype = 1
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " vim-easy-align
 " Start interactive EasyAlign in visual mode (e.g. vip<Enter>)
 vmap <Enter> <Plug>(EasyAlign)
 
 " Start interactive EasyAlign for a motion/text object (e.g. gaip)
-"nmap ga <Plug>(EasyAlign)
 "
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" syntastic
-"set statusline+=%#warningmsg#
-"set statusline+=%{SyntasticStatuslineFlag()}
-"set statusline+=%*
-
-"let g:syntastic_always_populate_loc_list = 1
-"let g:syntastic_auto_loc_list = 1
-"let g:syntastic_check_on_open = 1
-"let g:syntastic_check_on_wq = 0
-
-"let g:syntastic_c_checkers = []
-"let g:syntastic_cpp_checkers = []
-"let g:syntastic_java_checkers = []
-"let g:syntastic_python_checkers = ['python']
-"let g:syntastic_sh_checkers = ['sh', 'shellcheck']
-
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " vim-airline
 let g:airline#extensions#whitespace#enabled = 0
 " Keep tmux-continuum’s save command in status-right.
@@ -472,7 +357,6 @@ let g:airline#extensions#tmuxline#enabled = 0
 let g:airline_theme = 'dark'
 let g:airline_powerline_fonts = 1
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " fzf.vim
 " Setting ag as the default source for fzf
 if executable('ag')
@@ -540,7 +424,6 @@ xmap <leader><tab> <plug>(fzf-maps-x)
 omap <leader><tab> <plug>(fzf-maps-o)
 
 " Insert mode completion
-imap <c-x><c-k> <plug>(fzf-complete-word)
 imap <c-x><c-p> <plug>(fzf-complete-path)
 imap <c-x><c-f> <plug>(fzf-complete-file)
 imap <c-x><c-j> <plug>(fzf-complete-file-ag)
@@ -558,7 +441,6 @@ nnoremap <silent> <leader>b :Buffers<CR>
 nnoremap <silent> <leader>g :Ag<CR>
 nnoremap <silent> <leader>G :Ag!<CR>
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " vimux
 let g:VimuxHeight = "40%"
 let g:VimuxOrientation = "h"
@@ -595,76 +477,45 @@ map <Leader>vx :VimuxInterruptRunner<CR>
 " Zoom the runner pane (use <bind-key> z to restore runner pane)
 map <Leader>vz :call VimuxZoomRunner()<CR>
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " vim-table-mode
-"let g:table_mode_corner='|'
 let g:table_mode_corner_corner = '+'
-"let g:table_mode_header_fillchar='='
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " nerdcommenter
 let g:NERDCustomDelimiters = {
             \ 'asm': { 'left': '/*', 'right': '*/' }
             \ }
 let g:NERDSpaceDelims = 1
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " promptline.vim
-"let g:promptline_preset = 'clear'
-let g:promptline_preset = {
+if !empty(globpath(&runtimepath, 'autoload/promptline/slices.vim'))
+    let g:promptline_preset = {
             \'b' : [ promptline#slices#python_virtualenv(), '$USER' ],
             \'a' : [ promptline#slices#vcs_branch() ],
             \'c' : [ promptline#slices#cwd() ],
             \'options': {
             \'left_sections' : [ 'b', 'a', 'c' ],
             \'left_only_sections' : [ 'b', 'a', 'c' ]}}
+endif
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " tmuxline.vim
 let g:tmuxline_preset = 'tmux'
 
-
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" vim-gutentags
-let g:gutentags_modules = []
-if executable('ctags')
-    let g:gutentags_modules += ['ctags']
-endif
-if executable('cscope')
-    let g:gutentags_modules += ['cscope']
-endif
-if executable('gtags-cscope') && executable('gtags')
-    let g:gutentags_modules += ['gtags_cscope']
-endif
-
-let g:gutentags_ctags_extra_args = ['--fields=+niazS', '--extra=+q']
-let g:gutentags_ctags_extra_args += ['--c++-kinds=+px']
-let g:gutentags_ctags_extra_args += ['--c-kinds=+px']
-
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " VisIncr
 vnoremap <silent> g<C-A> :I<CR>
 vnoremap <silent> g<C-X> :I -1<CR>
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " vim-multiple-cursors
 let g:multi_cursor_exit_from_insert_mode = 1
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " vim-snipmate
 let g:snipMate = { 'snippet_version' : 1 }
 
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " asyncrun.vim
 " automatically open quickfix window when AsyncRun command is executed
 " set the quickfix window 6 lines height.
 let g:asyncrun_open = 6
 let g:asyncrun_status = 'stopped'
-let g:airline_section_error = airline#section#create_right(['%{g:asyncrun_status}'])
+if !empty(globpath(&runtimepath, 'autoload/airline/section.vim'))
+    let g:airline_section_error = airline#section#create_right(['%{g:asyncrun_status}'])
+endif
 noremap <leader>q :call asyncrun#quickfix_toggle(6)<cr>
-
-""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" asyncomplete.vim
-" inoremap <expr> <Tab>   pumvisible() ? "\<C-n>" : "\<Tab>"
-" inoremap <expr> <S-Tab> pumvisible() ? "\<C-p>" : "\<S-Tab>"
-" inoremap <expr> <cr>    pumvisible() ? asyncomplete#close_popup() : "\<cr>"
