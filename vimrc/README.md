@@ -4,14 +4,14 @@
 
 ## 安装和升级
 
-在包含 `_vimrc` 的目录执行下面的命令。依赖 Vim、Git 和 curl。
+在包含 `_vimrc` 的目录执行下面的命令。依赖 Bash、Vim、Git 和 curl。
 
 ```sh
 ./install
 ./tests/smoke
 ```
 
-安装脚本将 `~/.vimrc` 和 `~/.agignore` 链接到当前仓库，在缺少 vim-plug 时下载它，并同步运行 `:PlugInstall`。已有同名文件或指向其他位置的链接会让安装停止，原文件保持不变。脚本可以重复运行，无需 sudo。字体、Shell 启动文件、clangd 和 Ruff 由各机器独立管理。
+安装脚本将 `~/.vimrc` 和 `~/.agignore` 链接到当前仓库，在缺少 vim-plug 时下载它，并同步运行 `:PlugInstall`。已有同名文件或指向其他位置的链接会让安装停止，原文件保持不变。脚本可以重复运行，无需 sudo。可在仓库根目录执行 `./install shell tools` 配置 Bash 并补装 clangd 和 Ruff。
 
 已使用本仓库的机器也可以在 Vim 中执行 `:PlugInstall`，重启后通过 `:PlugStatus` 检查。迁移到新上游的插件使用独立目录。运行 `:PlugClean` 前请检查待删除列表，特别是旧的个人 fork。插件默认安装到 `~/.vim/plugged`，fzf 位于 `~/.fzf`。
 
@@ -66,7 +66,7 @@ clangd --check=src/main.cpp --compile-commands-dir=build \
   --query-driver=/usr/bin/c++,/usr/bin/cc,/usr/bin/g++,/usr/bin/gcc
 ```
 
-ctags 和 cscope 可以与 clangd 一起使用。建议在工程根目录启动 Vim，cscope 会读取当前目录的 `cscope.out` 或 `$CSCOPE_DB`。标签文件从当前文件所在目录及工作目录向上查找。`update_tags` 来自独立的 utils 仓库，需要先加入 PATH。
+ctags 和 cscope 可以与 clangd 一起使用。建议在工程根目录启动 Vim，cscope 会读取当前目录的 `cscope.out` 或 `$CSCOPE_DB`。标签文件从当前文件所在目录及工作目录向上查找。在仓库根目录执行 `./install utils shell`，新开终端即可使用 `update_tags`。
 
 ## 常用快捷键
 
@@ -106,7 +106,7 @@ Leader 是空格。表中快捷键默认在普通模式使用。
 
 ### 项目搜索和批量替换
 
-搜索从 Vim 当前目录开始。优先使用 rg 的 `:Rg` 和 `:RG`，其次使用 ag 的 `:Ag` 和全屏 `:Ag!`。只有 GNU grep 时，两个键都会预填 `:ProjectSearch`。rg 不读取 `~/.agignore`，可在项目里用 `.ignore` 补充忽略规则。
+搜索从 Vim 当前目录开始。优先使用 rg 的 `:Rg` 和 `:RG`，其次使用 ag 的 `:Ag` 和全屏 `:Ag!`。只有 GNU grep 时，两个键都会预填 `:ProjectSearch`。默认通过 `RIPGREP_CONFIG_PATH` 让 rg 和 ag 共用 `~/.agignore`，项目可用 `.ignore` 补充规则。
 
 `:ProjectSearch` 支持正则表达式。可先查看 quickfix 列表，再用 `:cfdo` 按文件替换。以下操作保留修改在缓冲区，确认后自行保存。
 

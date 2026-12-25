@@ -5,9 +5,7 @@
 Requires tmux 3.2+, Git and Bash. Optional: `fzf` for the menu, `xsel` for X11.
 
 ```sh
-git clone https://github.com/pright/tmuxconf.git
-cd tmuxconf
-./install
+./install tmux    # from the dotfiles root
 ```
 
 ## Keys

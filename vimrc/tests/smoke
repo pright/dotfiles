@@ -8,9 +8,12 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export HOME="$work/home" TERM=xterm-256color
 mkdir -p "$HOME/.vim" "$work/project"
-ln -s "$repo/_vimrc" "$HOME/.vimrc"
+unset RIPGREP_CONFIG_PATH TMUX TMUX_PANE
+"$repo/install" --no-plugins >/dev/null
 cd "$work/project"
 printf '%s\n' 'int marker; // FIXME' > 'file one.c'
+cp 'file one.c' tags
+cp 'file one.c' generated.map
 
 check_vim() {
     vim -Nu "$HOME/.vimrc" -i NONE -n -es -V1 "$@" >"$work/log" 2>&1 || {

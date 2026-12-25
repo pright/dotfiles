@@ -23,6 +23,11 @@ call assert_equal(':cn<CR>', maparg(' n', 'n'))
 call assert_equal(':History<CR>', maparg(' r', 'n'))
 call assert_notmatch('jedi', maparg(' g', 'n'))
 call assert_equal('', mapcheck(' ', 'i'))
+if executable('ruff')
+    call setline(1, 'import os')
+    call feedkeys(' 8', 'xt')
+    call assert_match('F401', get(get(getqflist(), 0, {}), 'text', ''))
+endif
 if !empty(v:errors)
     call writefile(v:errors, '/dev/stderr', 'a')
     cquit

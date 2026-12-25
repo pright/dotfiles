@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Offline installer and project-index tests. Do not use the caller's config.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+unset TMUX TMUX_PANE RIPGREP_CONFIG_PATH FZF_DEFAULT_COMMAND FZF_CTRL_T_COMMAND
+export HOME="$work/home" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config"
+export PATH=/usr/bin:/bin
+mkdir -p "$HOME/config/vimrc" "$HOME/bin" "$HOME/work/repo"
+cd "$work"
+install_config() { "$root/install" --no-plugins "$@" >/dev/null; }
+refuse() {
+    if install_config "$@" 2>/dev/null; then
+        echo 'Expected a conflict.' >&2
+        exit 1
+    fi
+}
+echo '# Keep this' > "$HOME/.bashrc"
+echo keep > "$HOME/.vimrc"
+refuse --migrate
+[[ ! -e "$HOME/.gitconfig" && $(cat "$HOME/.vimrc") == keep ]]
+mv "$HOME/.vimrc" "$HOME/config/vimrc/_vimrc"
+ln -s "$HOME/config/vimrc/_vimrc" "$HOME/.vimrc"
+ln -s "$HOME/config/utils/bin/relink" "$HOME/bin/relink"
+ln -s "$work/custom" "$HOME/bin/svndiff"
+refuse
+ln -s "$work/custom" "$HOME/.gitconfig"
+refuse --migrate
+unlink "$HOME/.gitconfig"
+install_config --migrate --dry-run
+[[ ! -e "$HOME/.gitconfig" && -L "$HOME/bin/relink" ]]
+install_config --migrate
+install_config
+[[ $(readlink "$HOME/.vimrc") == "$root/vimrc/_vimrc" ]]
+[[ ! -L "$HOME/bin/relink" && -L "$HOME/bin/svndiff" ]]
+[[ $(stat -c %a "$XDG_DATA_HOME/tmux/resurrect") == 700 ]]
+[[ $(grep -c 'dotfiles/env.sh' "$HOME/.bashrc") == 1 ]]
+grep -Fxq '# Keep this' "$HOME/.config/dotfiles"/bashrc.before.*
+echo -e '[user]\n  name = Work' > "$HOME/.gitconfig-work"
+git -C "$HOME/work/repo" init -q
+[[ $(git -C "$HOME/work/repo" config user.name) == Work ]]
+[[ $(git config user.name) == pright ]]
+[[ -z $(git config --get http.sslVerify) ]]
+. "$HOME/.bashrc"
+before=$PATH
+. "$HOME/.bashrc"
+[[ $PATH == "$before" && $FZF_DEFAULT_COMMAND == 'rg --files' ]]
+[[ $(command -v update_tags) == "$HOME/bin/update_tags" ]]
+
+mkdir -p project/'skip this' project/__pycache__
+cd project
+git init -q
+echo 'skip this/' > .skipdirs
+echo generated.c > .ignore
+echo ignored.c > .gitignore
+echo 'int marker(void) {return 0;}' > main.c
+echo 'int spaced(void) {return 0;}' > 'file one.c'
+touch tags cscope.in.out __pycache__/cached.py generated.c ignored.c 'skip this/test.c' test.map
+rg --files | sort > "$work/list"
+printf '%s\n' 'file one.c' main.c 'skip this/test.c' | diff -u - "$work/list"
+update_tags
+[[ $(wc -l < ctags.files) == 2 ]]
+grep -q '^spaced' tags
+cscope -dL -1marker | grep -q 'main.c marker'
+sha256sum tags cscope.out cscope.files ctags.files > "$work/sums"
+ln -s /bin/false "$HOME/bin/cscope"
+echo 'int changed;' > main.c
+if update_tags 2>/dev/null; then exit 1; fi
+sha256sum -c "$work/sums" >/dev/null
+echo 'Installer, migration, identity, search and indexing passed.'
