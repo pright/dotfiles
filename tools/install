@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Official Linux builds. Keep the resource headers next to clangd.
+set -euo pipefail
+[[ $(uname -sm) == 'Linux x86_64' ]] || { echo 'tools requires Linux x86_64.' >&2; exit 1; }
+opt="$HOME/.local/opt"
+bin="$HOME/.local/bin"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles"
+mkdir -p "$opt" "$bin"
+work=$(mktemp -d "$opt/.install.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+
+deploy() {
+    local name=$1 version=$2 sha=$3 url=$4
+    local dest="$opt/$name-$version" path="$bin/$name" archive="$cache/${url##*/}"
+    if command -v "$name" >/dev/null; then
+        echo "Using $(command -v "$name")"
+        return
+    fi
+    if [[ $name == clangd ]] && compgen -c | grep -E '^clangd-[0-9]+$' >/dev/null; then
+        echo 'Using versioned clangd from PATH'
+        return
+    fi
+    if [[ -L "$path" && $(readlink "$path") == "$dest/bin/$name" && -x "$path" ]]; then
+        "$path" --version
+        return
+    fi
+    if [[ -e "$path" || -L "$path" || -e "$dest" || -L "$dest" ]]; then
+        echo "Check existing $path and $dest before installing." >&2
+        exit 1
+    fi
+    if [[ ! -f "$archive" ]]; then
+        archive="$work/$name.zip"
+        curl -fLsS --retry 2 --proto '=https' --proto-redir '=https' "$url" -o "$archive"
+    fi
+    printf '%s  %s\n' "$sha" "$archive" | sha256sum -c -
+    local stage="$work/${name}_$version"
+    if [[ $name == clangd ]]; then
+        unzip -q "$archive" -d "$work"
+    else
+        mkdir -p "$stage/bin"
+        unzip -p "$archive" "ruff-$version.data/scripts/ruff" > "$stage/bin/ruff"
+        chmod 755 "$stage/bin/ruff"
+        unzip -p "$archive" "ruff-$version.dist-info/licenses/LICENSE" > "$stage/LICENSE"
+    fi
+    "$stage/bin/$name" --version
+    mv -T "$stage" "$dest"
+    ln -s "$dest/bin/$name" "$path"
+}
+
+deploy clangd 23.1.0 e53b1a96196095faedb7642cf64964f7fb9ad4a0c1f00dd2c172a3d9dcbafdfd \
+    https://github.com/clangd/clangd/releases/download/23.1.0/clangd-linux-23.1.0.zip
+deploy ruff 0.17.8 c7bd5ecaa7d7546b337e0219be60a935b1bb9ef390fa337c7879b691bc022824 \
+    https://files.pythonhosted.org/packages/7e/b2/8c90754ea9ee2adb2b91b2fcf9f38f5e2ca85b8f71c9dbc41f0c01c2fccb/ruff-0.17.8-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl

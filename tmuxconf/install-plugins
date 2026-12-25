@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+tpm="$HOME/.tmux/plugins/tpm"
+
+if [ ! -d "$tpm" ]; then
+    git clone https://github.com/tmux-plugins/tpm "$tpm"
+fi
+
+# TPM reads its path from the server, which may predate this installation.
+export TMUX_PLUGIN_MANAGER_PATH="$HOME/.tmux/plugins/"
+if tmux has-session 2>/dev/null; then
+    tmux set-environment -g TMUX_PLUGIN_MANAGER_PATH "$TMUX_PLUGIN_MANAGER_PATH"
+fi
+"$tpm/bin/install_plugins"
+echo 'Start tmux or run "tmux source-file ~/.tmux.conf" to reload.'
