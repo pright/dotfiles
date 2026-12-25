@@ -62,8 +62,7 @@ Plug 'vim-scripts/peaksea'
 Plug 'vim-scripts/blackboard.vim'
 
 " documents
-Plug 'pright/vimcdoc'
-Plug 'vim-scripts/stlrefvim'
+Plug 'yianwillis/vimcdoc', { 'as': 'yianwillis-vimcdoc' }
 
 " general utils
 Plug 'vim-scripts/grep.vim'
@@ -71,53 +70,49 @@ Plug 'mileszs/ack.vim'
 Plug 'vim-scripts/YankRing.vim'
 Plug 'easymotion/vim-easymotion'
 Plug 'vim-airline/vim-airline'
-Plug 'junegunn/fzf', { 'dir': '~/.fzf', 'do': './install --all' }
+Plug 'junegunn/fzf', { 'dir': '~/.fzf', 'do': './install --bin' }
 Plug 'junegunn/fzf.vim'
 Plug 'vim-scripts/visSum.vim'
 Plug 'junegunn/vim-easy-align'
-Plug 'terryma/vim-multiple-cursors'
+Plug 'mg979/vim-visual-multi', { 'branch': 'master' }
 Plug 'kshenoy/vim-signature'
 Plug 'tpope/vim-surround'
 Plug 'tpope/vim-repeat'
 Plug 'tpope/vim-obsession' | Plug 'dhruvasagar/vim-prosession'
-Plug 'mattn/webapi-vim' | Plug 'mattn/gist-vim'
+Plug 'mattn/webapi-vim' | Plug 'mattn/gist-vim', { 'on': 'Gist' }
 Plug 'preservim/vimux'
 Plug 'dhruvasagar/vim-table-mode'
 Plug 'edkolev/promptline.vim'
 Plug 'edkolev/tmuxline.vim'
 Plug 'dkprice/vim-easygrep'
 Plug 'lfv89/vim-interestingwords'
-Plug 'vim-scripts/VisIncr'
 Plug 'justinmk/vim-dirvish'
 Plug 'skywind3000/asyncrun.vim'
 Plug 'glts/vim-magnum' | Plug 'glts/vim-radical'
 
 " programming
-Plug 'vim-scripts/TaskList.vim'
 Plug 'vim-scripts/a.vim', { 'for': ['c', 'cpp'] }
 Plug 'mbbill/echofunc'
-Plug 'vim-scripts/DoxygenToolkit.vim'
-Plug 'scrooloose/nerdcommenter'
-Plug 'pright/CCTree'
+Plug 'vim-scripts/DoxygenToolkit.vim', { 'for': ['c', 'cpp'] }
+Plug 'preservim/nerdcommenter', { 'as': 'preservim-nerdcommenter' }
+Plug 'hari-rangarajan/CCTree', { 'as': 'hari-rangarajan-CCTree' }
 Plug 'vim-scripts/OmniCppComplete', { 'for': ['c', 'cpp'] }
 Plug 'davidhalter/jedi-vim', { 'do': 'git submodule update --init', 'for': 'python' }
-Plug 'vim-scripts/pep8'
 Plug 'MarcWeber/vim-addon-mw-utils' | Plug 'tomtom/tlib_vim' | Plug 'garbas/vim-snipmate'
-Plug 'pright/vim-snippets'
+Plug 'honza/vim-snippets', { 'as': 'honza-vim-snippets' }
 Plug 'tpope/vim-fugitive'
 if has('nvim') || has('patch-8.0.902')
     Plug 'mhinz/vim-signify'
 else
     Plug 'mhinz/vim-signify', { 'tag': 'legacy' }
 endif
-Plug 'scrooloose/nerdtree', { 'on': 'NERDTreeToggle' }
-Plug 'majutsushi/tagbar', { 'on': 'TagbarToggle' }
-Plug 'elzr/vim-json', { 'for': 'json' }
-Plug 'godlygeek/tabular' | Plug 'plasticboy/vim-markdown', { 'for': 'markdown' }
-Plug 'mattn/emmet-vim'
+Plug 'preservim/nerdtree', { 'as': 'preservim-nerdtree', 'on': 'NERDTreeToggle' }
+Plug 'preservim/tagbar', { 'as': 'preservim-tagbar', 'on': 'TagbarToggle' }
+Plug 'godlygeek/tabular' | Plug 'preservim/vim-markdown', { 'as': 'preservim-vim-markdown', 'for': 'markdown' }
+Plug 'mattn/emmet-vim', { 'for': ['html', 'css', 'javascript', 'typescript', 'vue', 'xml'] }
 Plug 'michaeljsmith/vim-indent-object'
 Plug 'tpope/vim-sleuth'
-Plug 'rust-lang/rust.vim'
+Plug 'rust-lang/rust.vim', { 'for': ['rust'] }
 Plug 'will133/vim-dirdiff'
 
 call plug#end()
@@ -261,18 +256,29 @@ let g:tagbar_sort = 0
 let g:tagbar_left = 0
 nnoremap <silent> <F4> :TagbarToggle<CR>
 
-" TaskList
-let g:tlWindowPosition = 1
-map <leader>l <Plug>TaskList
-
 let g:jedi#goto_assignments_command = '<leader>jg'
 let g:jedi#usages_command = '<leader>jn'
 let g:jedi#rename_command = '<leader>jr'
 let g:jedi#goto_command = '<leader>jd'
 let g:jedi#goto_stubs_command = '<leader>js'
 
-" pep8
-let g:pep8_map='<leader>8'
+" Ruff checks the unsaved buffer, using its filename for project settings.
+if executable('ruff')
+    function! s:RuffCheck() abort
+        let l:cmd = 'ruff check --output-format=concise --stdin-filename ' . shellescape(expand('%:p')) . ' -'
+        let l:lines = systemlist(l:cmd, join(getline(1, '$'), "\n") . "\n")
+        if v:shell_error > 1
+            echoerr join(l:lines, "\n")
+            return
+        endif
+        call setqflist([], 'r', {'title': 'Ruff', 'lines': l:lines, 'efm': '%f:%l:%c: %m,%-G%.%#'})
+        cwindow
+    endfunction
+    augroup vimrc_ruff
+        autocmd!
+        autocmd FileType python nnoremap <buffer> <silent> <leader>8 :call <SID>RuffCheck()<CR>
+    augroup END
+endif
 
 " gist-vim
 let g:gist_detect_filetype = 1
@@ -434,15 +440,9 @@ endif
 " tmuxline.vim
 let g:tmuxline_preset = 'tmux'
 
-" VisIncr
-vnoremap <silent> g<C-A> :I<CR>
-vnoremap <silent> g<C-X> :I -1<CR>
-
-" vim-multiple-cursors
-let g:multi_cursor_exit_from_insert_mode = 1
-
 " vim-snipmate
-let g:snipMate = { 'snippet_version' : 1 }
+let g:snipMate = { 'snippet_version': 1,
+            \ 'snippet_dirs': split(&runtimepath, ',') + [fnamemodify(resolve(expand('<sfile>:p')), ':h')] }
 
 " asyncrun.vim
 " automatically open quickfix window when AsyncRun command is executed

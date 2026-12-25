@@ -1,0 +1,121 @@
+snippet! once
+	#ifndef ${1:`toupper(vim_snippets#Filename('_$1_H_', '_UNTITLED_H_'))`}
+	#define $1
+
+	${0}
+
+	#endif /* end of include guard: $1 */
+snippet! oncec
+	#ifndef ${1:`toupper(vim_snippets#Filename('_$1_H_', '_UNTITLED_H_'))`}
+	#define $1
+
+	#ifdef __cplusplus
+	extern "C"
+	{
+	#endif /* end of __cplusplus */
+
+	${0}
+
+	#ifdef __cplusplus
+	}
+	#endif /* end of __cplusplus */
+
+	#endif /* end of include guard: $1 */
+snippet! if
+	if (${1:true})
+	{
+		${0:${VISUAL}}
+	}
+snippet! ife
+	if (${1:true})
+	{
+		${2:${VISUAL}}
+	}
+	else
+	{
+		${0}
+	}
+snippet! el
+	else
+	{
+		${0:${VISUAL}}
+	}
+snippet! elif
+	else if (${1:true})
+	{
+		${0:${VISUAL}}
+	}
+snippet! switch
+	switch (${1:/* variable */})
+	{
+		case ${2:/* variable case */}:
+			${3}
+			${4:break;}${5}
+		default:
+			${6}
+	}
+snippet! switchndef
+	switch (${1:/* variable */})
+	{
+		case ${2:/* variable case */}:
+			${3}
+			${4:break;}${5}
+	}
+snippet! for
+	for (${2:i} = 0; $2 < ${1:count}; $2${3:++})
+	{
+		${4}
+	}
+snippet! forr
+	for (${1:i} = ${2:0}; ${3:$1 < 10}; $1${4:++})
+	{
+		${5}
+	}
+snippet! wh
+	while (${1:/* condition */})
+	{
+		${0:${VISUAL}}
+	}
+snippet! do
+	do
+	{
+		${0:${VISUAL}}
+	} while (${1:/* condition */});
+snippet! st
+	/*! \struct $1
+	 *  \brief ${3:Brief struct description}
+	 *
+	 *  ${4:Detailed description}
+	 */
+	struct ${1:`vim_snippets#Filename('$1_t', 'name')`}
+	{
+		${2:Data} /*!< ${4:Description} */
+	}${5: /* optional variable list */};
+snippet! tds
+	/*! \struct $2
+	 *  \brief ${5:Brief struct description}
+	 *
+	 *  ${6:Detailed description}
+	 */
+	typedef struct ${2:_$1 }
+	{
+		m_${3:Data} /*!< ${4:Description} */
+	} ${1:`vim_snippets#Filename('$1_t', 'name')`};
+snippet! enum
+	/*! \enum $1
+	 *
+	 *  ${2:Detailed description}
+	 */
+	enum ${1:name}
+	{
+		${0}
+	};
+snippet! tde
+	/*! \enum $2
+	 *
+	 *  ${4:Detailed description}
+	 */
+	typedef enum
+	{
+		${1:Data} /*!< ${3:Description} */
+	} ${2:foo};
