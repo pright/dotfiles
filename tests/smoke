@@ -1,0 +1,33 @@
+#!/bin/sh
+# Exercise a temporary HOME and reuse installed plugins without updating them.
+set -eu
+repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+plugins="$HOME/.vim"
+fzf="$HOME/.fzf"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export HOME="$work/home" TERM=xterm-256color
+mkdir -p "$HOME/.vim" "$work/project"
+ln -s "$repo/_vimrc" "$HOME/.vimrc"
+cd "$work/project"
+printf '%s\n' 'int marker; // FIXME' > 'file one.c'
+
+check_vim() {
+    vim -Nu "$HOME/.vimrc" -i NONE -n -es -V1 "$@" >"$work/log" 2>&1 || {
+        cat "$work/log" >&2
+        exit 1
+    }
+}
+
+check_vim sample.cpp +qa!
+if [ ! -f "$plugins/autoload/plug.vim" ]; then
+    echo 'No-plugin startup passed. Run install to test plugins.'
+    exit 0
+fi
+ln -s "$plugins/autoload" "$HOME/.vim/autoload"
+check_vim sample.cpp +qa!
+ln -s "$plugins/plugged" "$HOME/.vim/plugged"
+ln -s "$fzf" "$HOME/.fzf"
+echo 'let g:enable_lsp = 0' > "$HOME/.vimrc.local"
+check_vim 'file one.c' -S "$repo/tests/smoke.vim"
+echo 'Vim startup, fallback, snippets, mappings and search passed.'
