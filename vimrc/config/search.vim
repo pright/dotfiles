@@ -1,5 +1,9 @@
 " Project search from Vim's current working directory.
+let s:rg_config = expand('~/.config/dotfiles/rg.conf')
 if executable('rg')
+    if !exists('$RIPGREP_CONFIG_PATH') && filereadable(s:rg_config)
+        let $RIPGREP_CONFIG_PATH = s:rg_config
+    endif
     let &grepprg = 'rg --vimgrep --smart-case --'
     let &grepformat = '%f:%l:%c:%m'
     let $FZF_DEFAULT_COMMAND = 'rg --files'
@@ -14,7 +18,13 @@ elseif executable('ag')
     nnoremap <silent> <leader>G :Ag!<CR>
     imap <C-X><C-J> <plug>(fzf-complete-file-ag)
 else
-    let &grepprg = 'grep -rInHE --exclude-dir=.git --exclude=tags --exclude=cscope.* --'
+    let &grepprg = 'grep -rInHE --exclude-dir=.git'
+    if filereadable(expand('~/.agignore'))
+        let &grepprg .= ' --exclude-from=' . shellescape(expand('~/.agignore'))
+    else
+        let &grepprg .= ' --exclude=tags --exclude=cscope.*'
+    endif
+    let &grepprg .= ' --'
     let &grepformat = '%f:%l:%m'
     nnoremap <leader>g :ProjectSearch<Space>
     nnoremap <leader>G :ProjectSearch<Space>

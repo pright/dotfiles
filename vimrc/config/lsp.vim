@@ -36,6 +36,20 @@ if s:use_lsp
         call add(s:clangd_cmd, '--background-index=false')
     endif
 
+    " A newer C-only GCC can hide the installed C++ headers. Only adjust
+    " standalone files with our bundled clangd, never a project's build flags.
+    function! s:FallbackFlags() abort
+        if s:clangd ==# expand('~/.local/bin/clangd')
+                    \ && resolve(s:clangd) =~# '/opt/clangd-[^/]*/bin/clangd$'
+                    \ && executable('/usr/bin/g++')
+            let l:lib = trim(system('/usr/bin/g++ -print-libgcc-file-name'))
+            if !v:shell_error && filereadable(l:lib)
+                return ['--gcc-install-dir=' . fnamemodify(l:lib, ':h')]
+            endif
+        endif
+        return []
+    endfunction
+
     function! s:ConfigureCpp() abort
         if index(['c', 'cpp'], &filetype) < 0
             return
@@ -60,6 +74,8 @@ if s:use_lsp
         autocmd User lsp_setup call lsp#register_server({
                     \ 'name': 'clangd',
                     \ 'cmd': {info -> copy(s:clangd_cmd)},
+                    \ 'workspace_config': {},
+                    \ 'initialization_options': {'fallbackFlags': s:FallbackFlags()},
                     \ 'allowlist': ['c', 'cpp']})
         autocmd User lsp_buffer_enabled call s:ConfigureCpp()
     augroup END

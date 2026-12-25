@@ -10,3 +10,7 @@ cscope.*out
 cscope.files
 ctags.files
 tags
+__pycache__
+*.py[co]
+.venv
+.ruff_cache

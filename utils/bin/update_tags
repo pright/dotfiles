@@ -1,36 +1,97 @@
-#! /bin/bash
+#!/usr/bin/env python3
+"""Rebuild project indexes without replacing working ones on command failure."""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
 
-GREP_OPTS="(^$)"
-if [ -f .skipdirs ]; then
-    while read line; do
-        GREP_OPTS="${GREP_OPTS}|(^\./${line}/)"
-    done < .skipdirs
-fi
+EXTENSIONS = {'.s', '.asm', '.c', '.cc', '.cpp', '.cxx', '.h', '.hh', '.hpp',
+              '.hxx', '.inl', '.ipp', '.tpp', '.java', '.py', '.pyi'}
+IGNORE = Path.home() / '.agignore'
 
-# generate tag file for lookupfile plugin
-#echo -e "!_TAG_FILE_SORTED\t2\t/2=foldcase/" > filenametags
-#find . -regex '.*\.\(c\|h\|cpp\|hpp\|cxx\|hxx\)' -type f -printf "%f\t%p\t1\n" | \
-    #sort -f >> filenametags 
 
-# generate ctags.files and cscope.files
-AG=$(which ag)
-AG_VER=${AG:+$(ag -V | sed -n '/version/p' | cut -d' ' -f3 | cut -d'.' -f1)}
-if [ -n "${AG}" ] && [ "${AG_VER}" -ge 1 ]; then
-    ${AG} --asm --cc --cpp --java --python -f -g . | grep -vE "${GREP_OPTS}" | xargs readlink -f | sort -f > ctags.files
-else
-    find . -regex '.*\.\(S\|c\|h\|cpp\|hpp\|cxx\|hxx\|java\|py\)' -not -path './.git/*' -not -path './.svn/*' \( -type f -or -type l \) -printf "%p\n" | grep -vE "${GREP_OPTS}" | xargs readlink -f | sort -f > ctags.files
-fi
-sed -e 's/^/"/g' -e 's/$/"/g' ctags.files > cscope.files
+def candidates():
+    if shutil.which('rg'):
+        cmd = ['rg', '--no-config', '--files', '-0']
+        if IGNORE.is_file():
+            cmd += ['--ignore-file', str(IGNORE)]
+    elif shutil.which('ag'):
+        cmd = ['ag', '-0', '-g', '.']
+    else:
+        for root, dirs, files in os.walk('.'):
+            dirs[:] = [d for d in dirs if not d.startswith('.') and d != '__pycache__']
+            for name in files:
+                yield Path(root, name)
+        return
+    result = subprocess.run(cmd, check=False, stdout=subprocess.PIPE)
+    if result.returncode != 1:  # No matches is not a search error.
+        result.check_returncode()
+    for name in result.stdout.split(b'\0'):
+        if name:
+            yield Path(os.fsdecode(name))
 
-#cscope -Rbq
-cscope -bkq -i cscope.files
 
-# generate cctree.out for CCTree
-#ccglue -S cscope.out -o cctree.out
+def sources():
+    skip = set()
+    if Path('.skipdirs').is_file():
+        for line in Path('.skipdirs').read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith('#'):
+                skip.add(Path(line))
+    for path in candidates():
+        if path.suffix.lower() not in EXTENSIONS or skip.intersection(path.parents):
+            continue
+        name = str(path.absolute())
+        if any(c in name for c in '\r\n\t'):
+            sys.exit(f'Unsupported control character in path: {name!r}')
+        yield name
 
-ctags -I "__attribute__ __attribute_deprecated__ __attribute_format_arg__" \
-    -I "__attribute_format_strfmon__, __attribute_malloc__, __attribute_noinline__" \
-    -I "__attribute_const__, __attribute_pure__, __attribute_used__" \
-    -I "__attribute_warn_unused_result__, __wur, __THROW, __THROWNL, __nonnull+" \
-    --c++-kinds=+p --fields=+iaS --extra=+q -L ctags.files
 
+def build(tmp, files):
+    (tmp / 'ctags.files').write_text(''.join(f + '\n' for f in files))
+    subprocess.run([
+        'ctags', '-I', '__attribute__ __attribute_deprecated__ __attribute_format_arg__',
+        '-I', '__attribute_format_strfmon__,__attribute_malloc__,__attribute_noinline__',
+        '-I', '__attribute_const__,__attribute_pure__,__attribute_used__',
+        '-I', '__attribute_warn_unused_result__,__wur,__THROW,__THROWNL,__nonnull+',
+        '--c++-kinds=+p', '--fields=+iaS', '--extras=+q',
+        '-f', tmp / 'tags', '-L', tmp / 'ctags.files',
+    ], check=True)
+    outputs = ['ctags.files', 'tags']
+
+    # cscope 15.9 accepts quoted spaces at build time but fails when querying.
+    safe = [f for f in files if not any(c.isspace() or c in '"\\' for c in f)]
+    if not shutil.which('cscope') or not safe:
+        print('Skipping cscope (missing command or no compatible paths).', file=sys.stderr)
+        return outputs
+    if len(safe) < len(files):
+        print(f'cscope skipped {len(files) - len(safe)} incompatible paths.', file=sys.stderr)
+    (tmp / 'cscope.files').write_text(''.join(f + '\n' for f in safe))
+    subprocess.run(['cscope', '-bkq', '-i', tmp / 'cscope.files',
+                    '-f', tmp / 'cscope.out'], check=True)
+    for ext in ('in', 'po'):
+        (tmp / f'cscope.out.{ext}').rename(tmp / f'cscope.{ext}.out')
+    return outputs + ['cscope.files', 'cscope.in.out', 'cscope.po.out', 'cscope.out']
+
+
+def main():
+    files = sorted(sources(), key=str.casefold)
+    if not files:
+        sys.exit('No source files found. Existing indexes were kept.')
+    with tempfile.TemporaryDirectory(dir='.', prefix='.update_tags-') as directory:
+        tmp = Path(directory)
+        outputs = build(tmp, files)
+        if any(not (tmp / f).is_file() or Path(f).is_dir() for f in outputs):
+            sys.exit('Invalid index output or destination. Existing indexes were kept.')
+        for name in outputs:
+            (tmp / name).replace(name)
+    print(f'Indexed {len(files)} files.')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))
