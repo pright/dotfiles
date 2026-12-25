@@ -65,8 +65,6 @@ Plug 'vim-scripts/blackboard.vim'
 Plug 'yianwillis/vimcdoc', { 'as': 'yianwillis-vimcdoc' }
 
 " general utils
-Plug 'vim-scripts/grep.vim'
-Plug 'mileszs/ack.vim'
 Plug 'vim-scripts/YankRing.vim'
 Plug 'easymotion/vim-easymotion'
 Plug 'vim-airline/vim-airline'
@@ -84,7 +82,6 @@ Plug 'preservim/vimux'
 Plug 'dhruvasagar/vim-table-mode'
 Plug 'edkolev/promptline.vim'
 Plug 'edkolev/tmuxline.vim'
-Plug 'dkprice/vim-easygrep'
 Plug 'lfv89/vim-interestingwords'
 Plug 'justinmk/vim-dirvish'
 Plug 'skywind3000/asyncrun.vim'
@@ -194,21 +191,46 @@ augroup vimrc_alternate
     autocmd User a.vim silent! iunmap <leader>ihn
 augroup END
 
-" grep.vim
-if !executable('ag')
-    let Grep_Default_Filelist = '*.c *.cpp *.h *.S'
-    let Grep_Skip_Files = '*.bak *~'
-    let Grep_Default_Options = '-i'
-    nnoremap <silent> <F5> :Rgrep<CR>
+" Project search from Vim's current working directory.
+if executable('rg')
+    let &grepprg = 'rg --vimgrep --smart-case --'
+    let &grepformat = '%f:%l:%c:%m'
+    let $FZF_DEFAULT_COMMAND = 'rg --files'
+    nnoremap <silent> <leader>g :Rg<CR>
+    nnoremap <silent> <leader>G :RG<CR>
+    inoremap <expr> <C-X><C-J> fzf#vim#complete#path('rg --files')
+elseif executable('ag')
+    let &grepprg = 'ag --vimgrep --smart-case --'
+    let &grepformat = '%f:%l:%c:%m'
+    let $FZF_DEFAULT_COMMAND = 'ag -g ""'
+    nnoremap <silent> <leader>g :Ag<CR>
+    nnoremap <silent> <leader>G :Ag!<CR>
+    imap <C-X><C-J> <plug>(fzf-complete-file-ag)
+else
+    let &grepprg = 'grep -rInHE --exclude-dir=.git --exclude=tags --exclude=cscope.* --'
+    let &grepformat = '%f:%l:%m'
+    nnoremap <leader>g :ProjectSearch<Space>
+    nnoremap <leader>G :ProjectSearch<Space>
 endif
 
-" ack.vim
-if executable('ag')
-    "let g:ackprg = 'ag --vimgrep'
-    let g:ackprg = 'ag -f -i --nogroup --nocolor --column'
-    let g:ackhighlight = 1
-    nnoremap <F5> :Ack!<Space><C-R><C-W>
-endif
+function! s:ProjectSearch(pattern) abort
+    if empty(a:pattern)
+        return
+    endif
+    let l:lines = systemlist(&grepprg . ' ' . shellescape(a:pattern) . ' .')
+    if v:shell_error > 1
+        echoerr join(l:lines, "\n")
+        return
+    endif
+    call setqflist([], ' ', {'title': a:pattern, 'lines': l:lines, 'efm': &grepformat})
+    cwindow
+    if empty(l:lines)
+        echo 'No matches'
+    endif
+endfunction
+command! -nargs=+ ProjectSearch call <SID>ProjectSearch(<q-args>)
+nnoremap <silent> <F5> :call <SID>ProjectSearch(expand('<cword>'))<CR>
+nnoremap <silent> <leader>lt :call <SID>ProjectSearch('TODO<Bar>FIXME<Bar>XXX')<CR>
 
 " OmniCppComplete
 let OmniCpp_GlobalScopeSearch = 1
@@ -298,10 +320,6 @@ let g:airline_theme = 'dark'
 let g:airline_powerline_fonts = 1
 
 " fzf.vim
-" Setting ag as the default source for fzf
-if executable('ag')
-    let $FZF_DEFAULT_COMMAND = 'ag -g ""'
-endif
 " This is the default extra key bindings
 let g:fzf_action = {
             \ 'ctrl-t': 'tab split',
@@ -334,29 +352,12 @@ let g:fzf_buffers_jump = 1
 let g:fzf_commits_log_options = '--graph --color=always --format="%C(auto)%h%d %s %C(black)%C(bold)%cr"'
 
 " [Tags] Command to generate tags file
-let g:fzf_tags_command = 'update_tags'
+if executable('update_tags')
+    let g:fzf_tags_command = 'update_tags'
+endif
 
 " [Commands] --expect expression for directly executing the command
 let g:fzf_commands_expect = 'alt-enter,ctrl-x'
-
-" Augmenting Ag command using fzf#vim#with_preview function
-"   * fzf#vim#with_preview([[options], preview window, [toggle keys...]])
-"     * For syntax-highlighting, Ruby and any of the following tools are required:
-"       - Highlight: http://www.andre-simon.de/doku/highlight/en/highlight.php
-"       - CodeRay: http://coderay.rubychan.de/
-"       - Rouge: https://github.com/jneen/rouge
-"
-"   :Ag  - Start fzf with hidden preview window that can be enabled with "?" key
-"   :Ag! - Start fzf in fullscreen and display the preview window above
-command! -bang -nargs=* Ag
-            \ call fzf#vim#ag(<q-args>,
-            \                 <bang>0 ? fzf#vim#with_preview('up:60%')
-            \                         : fzf#vim#with_preview('right:50%:hidden', '?'),
-            \                 <bang>0)
-
-" Likewise, Files command with preview window
-command! -bang -nargs=? -complete=dir Files
-            \ call fzf#vim#files(<q-args>, fzf#vim#with_preview(), <bang>0)
 
 " Mapping selecting mappings
 nmap <leader><tab> <plug>(fzf-maps-n)
@@ -366,7 +367,6 @@ omap <leader><tab> <plug>(fzf-maps-o)
 " Insert mode completion
 imap <c-x><c-p> <plug>(fzf-complete-path)
 imap <c-x><c-f> <plug>(fzf-complete-file)
-imap <c-x><c-j> <plug>(fzf-complete-file-ag)
 imap <c-x><c-l> <plug>(fzf-complete-buffer-line)
 
 " Advanced customization using autoload functions
@@ -376,10 +376,8 @@ nnoremap <silent> <leader>f :Files<CR>
 nnoremap <silent> <leader>t :BTags<CR>
 nnoremap <silent> <leader>T :Tags<CR>
 nnoremap <silent> <leader>r :History<CR>
-nnoremap <silent> <leader>c :History:<CR>
+nnoremap <silent> <leader>: :History:<CR>
 nnoremap <silent> <leader>b :Buffers<CR>
-nnoremap <silent> <leader>g :Ag<CR>
-nnoremap <silent> <leader>G :Ag!<CR>
 
 " vimux
 let g:VimuxHeight = "40%"
@@ -418,6 +416,7 @@ map <Leader>vx :VimuxInterruptRunner<CR>
 map <Leader>vz :call VimuxZoomRunner()<CR>
 
 " vim-table-mode
+let g:table_mode_map_prefix = '<leader>mt'
 let g:table_mode_corner_corner = '+'
 
 " nerdcommenter
