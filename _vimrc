@@ -1,114 +1,50 @@
-" Global settings
-" Use Vim settings, rather than Vi settings (much better!).
-" This must be first, because it changes other options as a side effect.
 set nocompatible
-
-" Always show the statusline
-set laststatus=2
-
-" allow backspacing over everything in insert mode
-set backspace=indent,eol,start
-
-if has("vms")
-    set nobackup		" do not keep a backup file, use versions instead
-else
-    set backup		" keep a backup file
-endif
-
-set history=50		" keep 50 lines of command line history
-set ruler		" show the cursor position all the time
-set showcmd		" display incomplete commands
-set incsearch		" do incremental searching
-
-" line number
-set nu
-
-" relative line number
-set rnu
-
-" tab width
-set smarttab
-set expandtab
-set tabstop=4
-set shiftwidth=4
-set softtabstop=4
-
-" Place 'case' label 0 characters from switch's indent
-set cinoptions+=:0
-
-" encoding
-let &termencoding=&encoding
-set fileencoding=utf-8
-set fileencodings=ucs-bom,utf-8,cp936,gb18030,big5,euc-jp,euc-kr,latin1
-set encoding=utf-8
-
-set updatetime=100
-
-set completeopt=longest,menu
-
-set ignorecase smartcase
-
 let mapleader = " "
 
-" For Win32 GUI: remove 't' flag from 'guioptions': no tearoff menu entries
-" let &guioptions = substitute(&guioptions, "t", "", "g")
+set laststatus=2 ruler showcmd number relativenumber
+set backspace=indent,eol,start hidden history=1000
+set scrolloff=5 sidescrolloff=8 splitbelow splitright signcolumn=yes
+set wildmenu wildmode=longest:full,full
+set timeout timeoutlen=500 ttimeout ttimeoutlen=50 updatetime=400
+set smarttab expandtab tabstop=4 shiftwidth=4 softtabstop=4
+set cinoptions+=:0
+set encoding=utf-8
+set fileencodings=ucs-bom,utf-8,cp936,gb18030,big5,euc-jp,euc-kr,latin1
+set completeopt=longest,menu
+set incsearch hlsearch ignorecase smartcase
+set foldmethod=manual foldlevel=99
 
-" Don't use Ex mode, use Q for formatting
-map Q gq
-
-" CTRL-U in insert mode deletes a lot.  Use CTRL-G u to first break undo,
-" so that you can undo CTRL-U after inserting a line break.
-inoremap <C-U> <C-G>u<C-U>
-
-" In many terminal emulators the mouse works just fine, thus enable it.
-"if has('mouse')
-    "set mouse=a
-"endif
-
-" Switch syntax highlighting on, when the terminal has colors
-" Also switch on highlighting the last used search pattern.
-if &t_Co > 2 || has("gui_running")
-    syntax on
-    set hlsearch
+" Double slashes encode the original path to avoid name collisions.
+for s:name in ['backup', 'swap', 'undo']
+    let s:dir = expand('~/.vim/' . s:name)
+    if !isdirectory(s:dir)
+        call mkdir(s:dir, 'p', 0700)
+    endif
+endfor
+set backup backupdir=~/.vim/backup// directory=~/.vim/swap//
+if has('persistent_undo')
+    set undofile undodir=~/.vim/undo//
 endif
 
-" Only do this part when compiled with support for autocommands.
-if has("autocmd")
-    " Enable file type detection.
-    " Use the default filetype settings, so that mail gets 'tw' set to 72,
-    " 'cindent' is on in C files, etc.
-    " Also load indent files, to automatically do language-dependent indenting.
-    filetype plugin indent on
+nnoremap Q gq
+xnoremap Q gq
+inoremap <C-U> <C-G>u<C-U>
 
-    " Put these in an autocmd group, so that we can delete them easily.
-    augroup vimrcEx
-        au!
-
-        " Make the quickfix window open as the bottommost one
-        autocmd FileType qf wincmd J
-
-        " For all text files set 'textwidth' to 78 characters.
-        autocmd FileType text setlocal textwidth=78
-
-        " When editing a file, always jump to the last known cursor position.
-        " Don't do it when the position is invalid or when inside an event handler
-        " (happens when dropping a file on gvim).
-        " Also don't do it when the mark is in the first line, that is the default
-        " position when opening a file.
-        autocmd BufReadPost *
+filetype plugin indent on
+syntax enable
+augroup vimrcEx
+    autocmd!
+    autocmd FileType qf wincmd J
+    autocmd FileType text setlocal textwidth=78
+    autocmd BufReadPre * if getfsize(expand('<afile>')) > 5 * 1024 * 1024 |
+                \ setlocal synmaxcol=300 | endif
+    autocmd BufReadPost *
                     \ if line("'\"") > 1 && line("'\"") <= line("$") |
                     \   exe "normal! g`\"" |
                     \ endif
 
-    augroup END
-else
-    " always set autoindenting on
-    set autoindent
-endif " has("autocmd")
+augroup END
 
-" Convenient command to see the difference between the current buffer and the
-" file it was loaded from, thus the changes you made.
-" Only define it when not defined already.
 if !exists(":DiffOrig")
     command DiffOrig vert new | set bt=nofile | r # | 0d_ | diffthis
                 \ | wincmd p | diffthis
@@ -289,8 +225,6 @@ let OmniCpp_ShowAccess = 1
 let OmniCpp_MayCompleteDot = 1
 let OmniCpp_MayCompleteArrow = 1
 let OmniCpp_MayCompleteScope = 1
-set foldmethod=syntax
-set foldlevel=100
 
 " DoxygenToolkit
 let g:DoxygenToolkit_authorName="pright"
