@@ -1,8 +1,8 @@
 [user]
 	name = pright
 	email = pright.xj@gmail.com
-[http]
-	sslVerify = false
+[includeIf "gitdir:~/work/"]
+	path = ~/.gitconfig-work
 [push]
 	default = simple
 	# default = matching
@@ -25,9 +25,9 @@
 	cl = "clone"
 	sm = "submodule"
 	sma = "submodule add"
-	smu = "submodule update --init" 
-	smr = "submodule update --init --recursive" 
-	smrr = "submodule update --init --recursive --remote" 
+	smu = "submodule update --init"
+	smr = "submodule update --init --recursive"
+	smrr = "submodule update --init --recursive --remote"
 	df = "diff"
 	dft = "difftool"
 	cp = "cherry-pick"
