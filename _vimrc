@@ -467,6 +467,8 @@ vmap <Enter> <Plug>(EasyAlign)
 """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 " vim-airline
 let g:airline#extensions#whitespace#enabled = 0
+" Keep tmux-continuum’s save command in status-right.
+let g:airline#extensions#tmuxline#enabled = 0
 let g:airline_theme = 'dark'
 let g:airline_powerline_fonts = 1
 
