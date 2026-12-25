@@ -1,23 +1,33 @@
 #!/bin/sh
+set -eu
 
-home=$HOME
-cwd=$(pwd)
-plugm=$home/.vim/autoload/plug.vim
+repo=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+plug="$HOME/.vim/autoload/plug.vim"
 
-ln -sf $cwd/_agignore $home/.agignore
-ln -sf $cwd/_vimrc $home/.vimrc
+for name in vimrc agignore; do
+    target="$HOME/.$name"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        if [ ! -L "$target" ] || [ "$(readlink -f "$target")" != "$repo/_$name" ]; then
+            echo "Existing $target is not managed by this checkout. Move it aside first." >&2
+            exit 1
+        fi
+    fi
+done
 
-# powerline-fonts
-git clone https://github.com/powerline/fonts.git --depth=1
-cd fonts && ./install.sh && cd .. && rm -rf fonts
-
-if [ ! -f $plugm ]; then
-    curl -fLo ~/.vim/autoload/plug.vim --create-dirs \
-        https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
+if [ ! -s "$plug" ]; then
+    mkdir -p "$(dirname "$plug")"
+    tmp=$(mktemp "$plug.XXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    curl -fsSL https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim -o "$tmp"
+    mv "$tmp" "$plug"
 fi
-vim -c "PlugInstall" +"qall"
 
-vim -c "PromptlineSnapshot ~/.promptline.sh airline" +"qall"
-echo "source ~/.promptline.sh" >> $home/.bashrc
+for name in vimrc agignore; do
+    if [ ! -L "$HOME/.$name" ]; then
+        ln -s "$repo/_$name" "$HOME/.$name"
+    fi
+done
 
-exit 0
+# Keep project sessions and shell startup files out of plugin installation.
+vim -Nu "$repo/_vimrc" -i NONE -n --cmd 'let g:prosession_on_startup=0' \
+    +'PlugInstall --sync' +'if !empty(filter(values(copy(g:plugs)), "!isdirectory(v:val.dir)")) | cquit | endif' +qa
