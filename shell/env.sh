@@ -1,5 +1,5 @@
 # Source from an interactive shell. Preserve machine-specific overrides.
-for _dotfiles_dir in "$HOME/.fzf/bin" "$HOME/bin" "$HOME/.local/bin"; do
+for _dotfiles_dir in "$HOME/.fzf/bin" "$HOME/.local/bin"; do
     case ":${PATH-}:" in
         *:"$_dotfiles_dir":*) ;;
         *) if [ -d "$_dotfiles_dir" ]; then PATH="$_dotfiles_dir${PATH:+:$PATH}"; fi ;;

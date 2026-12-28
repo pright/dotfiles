@@ -1,29 +1,38 @@
 # dotfiles
 
-Linux 下的 Vim、tmux、Git、Bash 配置和命令行工具。
+Linux 下的 [Vim](vim/README.md)、[tmux](tmux/README.md)、Git 和 Bash 配置。建议克隆到 `~/dotfiles`。
 
 ```sh
-./install --dry-run             # 预览
-./install                       # git vim tmux utils shell
-./install vim                   # 也可只安装指定模块
-./install git utils
-./install --migrate --no-plugins  # 从 ~/config 切换，保留已装插件
-./install tools                 # 可选，补装 clangd、Ruff
+./install --dry-run              # 只预览待执行的操作
+./install                        # git vim tmux bin shell
+./install git bin shell          # 只安装指定模块
+./install --migrate --no-plugins # 从旧目录布局迁移，保留现有插件
 ```
 
-安装使用 Bash 和软链接。遇到同名文件或其他来源的链接会停止。`--migrate` 只替换指向 `~/config` 对应文件的链接，并移除该目录下 relink、svndiff、update_git 对应的旧命令链接。
+安装使用 Bash 和软链接。发现同名文件或其他来源的链接会停止。shell 模块备份已有的 `~/.bashrc`，加载 PATH 和搜索配置。新开终端生效。
 
-- [Vim](vimrc/README.md) 和 [tmux](tmuxconf/README.md) 分别使用 vim-plug 和 TPM。安装插件需要 Git 和 curl。
-- Git 默认使用个人身份，`~/work/` 下的仓库额外读取本机的 `~/.gitconfig-work`。
-- shell 备份已有的 `~/.bashrc` 到 `~/.config/dotfiles/`，追加一行加载命令。新开终端或执行 `. ~/.config/dotfiles/env.sh`。
-- rg、ag、fzf 和 Vim 默认共用 [忽略规则](vimrc/_agignore)。项目可增加 `.ignore`。已有的 `RIPGREP_CONFIG_PATH` 优先。
+## 新机器依赖
+
+| 功能 | 另行准备 |
+| --- | --- |
+| 基础安装 | Bash、GNU 常用命令、Git、curl、tar、gzip |
+| 编辑和终端 | Vim 8.2+、tmux 3.2+。Jedi 需要 Vim 支持 +python3 |
+| 源码索引 | Python 3、Universal Ctags。cscope 可选 |
+| 终端剪贴板 | OSC 52 由本地终端支持。X11 回退需要 xsel |
+| C/C++ 开发 | 按项目安装编译器、标准库头文件和构建工具 |
+
+Vim 模块安装 vim-plug、插件和 fzf 二进制。需要 Bash 快捷键和补全时运行 `~/.fzf/install`。tmux 模块安装 TPM 和插件。单独安装 tmux 时，菜单需要另装 fzf。
+
+## 可选工具
+
 - tools 适用于 Linux x86_64，依赖 curl、unzip 和 sha256sum。版本和校验值在 [tools/install](tools/install)，命令链接放在 `~/.local/bin`。
 
-在工程根目录执行 `update_tags`。需要 Python 3 和 Universal Ctags，可选 cscope。优先用 rg，其次 ag。可在 `.skipdirs` 每行写一个相对目录。含空格的路径只进 ctags。
+## 工程工具
 
+- `update_tags` 在工程根目录生成索引。需要 Python 3 和 Universal Ctags，可选 cscope。`.skipdirs` 每行一个相对目录。含空格的路径只进 ctags。
 - `update_tags --clean` 只清理当前目录的六个索引文件，跳过软链接和 Git 跟踪的文件。加 `--dry-run` 可预览。
 
 ```sh
-./tests/smoke          # 需要 tmux 3.2+、rg、Universal Ctags、cscope
-./vimrc/tests/smoke
+./tests/smoke       # 需要 tmux 3.2+、rg、Universal Ctags、cscope
+./vim/tests/smoke
 ```

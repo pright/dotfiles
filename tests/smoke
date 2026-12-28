@@ -16,8 +16,11 @@ refuse() {
         exit 1
     fi
 }
+ln -s "$root/utils/bin/update_tags" "$HOME/bin/update_tags"
 echo '# Keep this' > "$HOME/.bashrc"
 echo keep > "$HOME/.vimrc"
+mkdir -p "$HOME/.local/bin"
+ln -s "$root/bin/clean_mess" "$HOME/.local/bin/clean_mess"
 refuse --migrate
 [[ ! -e "$HOME/.gitconfig" && $(cat "$HOME/.vimrc") == keep ]]
 mv "$HOME/.vimrc" "$HOME/config/vimrc/_vimrc"
@@ -32,7 +35,12 @@ install_config --migrate --dry-run
 [[ ! -e "$HOME/.gitconfig" && -L "$HOME/bin/relink" ]]
 install_config --migrate
 install_config
-[[ $(readlink "$HOME/.vimrc") == "$root/vimrc/_vimrc" ]]
+[[ ! -L "$HOME/.local/bin/clean_mess" ]]
+ln -s "$work/custom" "$HOME/.local/bin/clean_mess"
+install_config --migrate shell bin
+[[ -L "$HOME/.local/bin/clean_mess" ]]
+[[ ! -L "$HOME/bin/update_tags" ]]
+[[ $(readlink "$HOME/.vimrc") == "$root/vim/vimrc" ]]
 [[ ! -L "$HOME/bin/relink" && -L "$HOME/bin/svndiff" ]]
 [[ $(stat -c %a "$XDG_DATA_HOME/tmux/resurrect") == 700 ]]
 [[ $(grep -c 'dotfiles/env.sh' "$HOME/.bashrc") == 1 ]]
@@ -46,7 +54,7 @@ git -C "$HOME/work/repo" init -q
 before=$PATH
 . "$HOME/.bashrc"
 [[ $PATH == "$before" && $FZF_DEFAULT_COMMAND == 'rg --files' ]]
-[[ $(command -v update_tags) == "$HOME/bin/update_tags" ]]
+[[ $(command -v update_tags) == "$HOME/.local/bin/update_tags" ]]
 
 mkdir -p project/'skip this' project/__pycache__
 cd project
@@ -64,7 +72,7 @@ update_tags
 grep -q '^spaced' tags
 cscope -dL -1marker | grep -q 'main.c marker'
 sha256sum tags cscope.out cscope.files ctags.files > "$work/sums"
-ln -s /bin/false "$HOME/bin/cscope"
+ln -s /bin/false "$HOME/.local/bin/cscope"
 echo 'int changed;' > main.c
 if update_tags 2>/dev/null; then exit 1; fi
 sha256sum -c "$work/sums" >/dev/null

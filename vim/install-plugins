@@ -13,5 +13,5 @@ if [ ! -s "$plug" ]; then
 fi
 
 # Keep project sessions and shell startup files out of plugin installation.
-vim -Nu "$repo/_vimrc" -i NONE -n -es --cmd 'let g:prosession_on_startup=0' \
+vim -Nu "$repo/vimrc" -i NONE -n -es --cmd 'let g:prosession_on_startup=0' \
     +'PlugInstall --sync' +'if !empty(filter(values(copy(g:plugs)), "!isdirectory(v:val.dir)")) | cquit | endif' +qa
