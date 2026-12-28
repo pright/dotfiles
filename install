@@ -93,9 +93,9 @@ fi
 if selected tools; then echo "Install missing clangd and Ruff"; fi
 retired=()
 if selected utils && $migrate; then
-    for name in relink svndiff update_git; do
+    for name in clean_mess relink svndiff update_git; do
         file="$HOME/bin/$name"
-        if [[ -L "$file" && $(readlink -m "$file") == "$HOME/config/utils/bin/$name" ]]; then
+        if [[ -L "$file" && ( $(readlink -m "$file") == "$HOME/config/utils/bin/$name" || $(readlink -m "$file") == "$root/utils/bin/$name" ) ]]; then
             retired+=("$file")
             echo "Remove legacy link: $file"
         fi

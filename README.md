@@ -21,6 +21,8 @@ Linux 下的 Vim、tmux、Git、Bash 配置和命令行工具。
 
 在工程根目录执行 `update_tags`。需要 Python 3 和 Universal Ctags，可选 cscope。优先用 rg，其次 ag。可在 `.skipdirs` 每行写一个相对目录。含空格的路径只进 ctags。
 
+- `update_tags --clean` 只清理当前目录的六个索引文件，跳过软链接和 Git 跟踪的文件。加 `--dry-run` 可预览。
+
 ```sh
 ./tests/smoke          # 需要 tmux 3.2+、rg、Universal Ctags、cscope
 ./vimrc/tests/smoke

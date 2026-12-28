@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Rebuild project indexes without replacing working ones on command failure."""
+import argparse
 import os
 import shutil
 import subprocess
@@ -10,6 +11,8 @@ from pathlib import Path
 EXTENSIONS = {'.s', '.asm', '.c', '.cc', '.cpp', '.cxx', '.h', '.hh', '.hpp',
               '.hxx', '.inl', '.ipp', '.tpp', '.java', '.py', '.pyi'}
 IGNORE = Path.home() / '.agignore'
+CTAGS_OUTPUTS = ['ctags.files', 'tags']
+CSCOPE_OUTPUTS = ['cscope.files', 'cscope.in.out', 'cscope.po.out', 'cscope.out']
 
 
 def candidates():
@@ -59,13 +62,12 @@ def build(tmp, files):
         '--c++-kinds=+p', '--fields=+iaS', '--extras=+q',
         '-f', tmp / 'tags', '-L', tmp / 'ctags.files',
     ], check=True)
-    outputs = ['ctags.files', 'tags']
 
     # cscope 15.9 accepts quoted spaces at build time but fails when querying.
     safe = [f for f in files if not any(c.isspace() or c in '"\\' for c in f)]
     if not shutil.which('cscope') or not safe:
         print('Skipping cscope (missing command or no compatible paths).', file=sys.stderr)
-        return outputs
+        return CTAGS_OUTPUTS
     if len(safe) < len(files):
         print(f'cscope skipped {len(files) - len(safe)} incompatible paths.', file=sys.stderr)
     (tmp / 'cscope.files').write_text(''.join(f + '\n' for f in safe))
@@ -73,10 +75,39 @@ def build(tmp, files):
                     '-f', tmp / 'cscope.out'], check=True)
     for ext in ('in', 'po'):
         (tmp / f'cscope.out.{ext}').rename(tmp / f'cscope.{ext}.out')
-    return outputs + ['cscope.files', 'cscope.in.out', 'cscope.po.out', 'cscope.out']
+    return CTAGS_OUTPUTS + CSCOPE_OUTPUTS
+
+
+def clean(dry_run):
+    """Only remove regular, untracked index files in the current directory."""
+    names = CTAGS_OUTPUTS + CSCOPE_OUTPUTS
+    cwd = Path.cwd()
+    tracked = set()
+    if any((d / '.git').exists() for d in (cwd, *cwd.parents)):
+        result = subprocess.run(['git', 'ls-files', '-z', '--', *names],
+                                check=True, stdout=subprocess.PIPE)
+        tracked = set(result.stdout.split(b'\0'))
+    for name in names:
+        path = Path(name)
+        if path.is_symlink() or os.fsencode(name) in tracked:
+            print(f'Skipped {name} (symlink or tracked)')
+        elif path.is_file():
+            if not dry_run:
+                path.unlink()
+            print(('Would remove ' if dry_run else 'Removed ') + name)
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--clean', action='store_true',
+                        help='remove untracked Ctags and cscope indexes here')
+    parser.add_argument('--dry-run', action='store_true', help='preview --clean')
+    args = parser.parse_args()
+    if args.clean:
+        clean(args.dry_run)
+        return
+    if args.dry_run:
+        parser.error('--dry-run requires --clean')
     files = sorted(sources(), key=str.casefold)
     if not files:
         sys.exit('No source files found. Existing indexes were kept.')

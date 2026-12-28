@@ -68,4 +68,19 @@ ln -s /bin/false "$HOME/bin/cscope"
 echo 'int changed;' > main.c
 if update_tags 2>/dev/null; then exit 1; fi
 sha256sum -c "$work/sums" >/dev/null
-echo 'Installer, migration, identity, search and indexing passed.'
+mkdir -p "dir one" "$HOME/.vim/backup"
+touch "dir one/path~" .active.swp tracked~ "dir one/tags" "$HOME/.vim/backup/sample~"
+ln -s main.c link~
+git add -f tracked~
+update_tags --clean --dry-run > "$work/preview"
+grep -qx 'Would remove tags' "$work/preview"
+[[ -f tags && -f 'dir one/path~' ]]
+git add -f ctags.files
+ln -sfn main.c cscope.files
+update_tags --clean >/dev/null
+update_tags --clean >/dev/null
+[[ ! -e tags && ! -e cscope.out && ! -e cscope.in.out && ! -e cscope.po.out ]]
+[[ -f ctags.files && -L cscope.files && -f main.c ]]
+[[ -f .active.swp && -f tracked~ && -L link~ && -f 'dir one/tags' && -f 'dir one/path~' ]]
+[[ -e "$HOME/.vim/backup/sample~" ]]
+echo 'Installer, migration, identity, search, indexing and cleanup passed.'
