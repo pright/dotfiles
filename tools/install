@@ -1,53 +1,118 @@
 #!/usr/bin/env bash
-# Official Linux builds. Keep the resource headers next to clangd.
+# Called by ./install. Existing external commands always stay with their owner.
 set -euo pipefail
-[[ $(uname -sm) == 'Linux x86_64' ]] || { echo 'tools requires Linux x86_64.' >&2; exit 1; }
+name=$1 mode=$2 upgrade=$3
 opt="$HOME/.local/opt"
-bin="$HOME/.local/bin"
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles"
-mkdir -p "$opt" "$bin"
+link="$HOME/.local/bin/$name"
+fail() { echo "[FAIL] $*" >&2; exit 1; }
+existing() {
+    local path=$1 owner=$2 info
+    echo "Using $path ($owner)"
+    exit 0
+}
+
+current=$(command -v "$name" || :)
+if [[ $name == clangd && -z $current && ! -L $link ]]; then
+    current=$(compgen -c | grep -E '^clangd-[0-9]+$' | sort -Vu | tail -1 || :)
+fi
+if [[ -n $current && $current != "$link" ]]; then
+    existing "$current" external
+fi
+
+old=
+if [[ -L $link ]]; then
+    target=$(readlink "$link")
+    if [[ $target == "$opt/$name-"*"/bin/$name" ]]; then
+        old=${target#"$opt/$name-"}
+        old=${old%"/bin/$name"}
+        if [[ ! $old =~ ^[0-9]+(\.[0-9]+)+$ ]]; then old=; fi
+        # Versions installed before the ownership marker was introduced.
+        case "$name-$old" in
+            clangd-23.1.0|ruff-0.17.8) ;;
+            *) if [[ ! -f "$opt/$name-$old/.dotfiles" ]]; then old=; fi ;;
+        esac
+    fi
+fi
+if [[ -z $old && ( -L $link || -e $link ) ]]; then
+    [[ -x $link ]] || fail "Check unmanaged path: $link"
+    existing "$link" external
+fi
+
+arch=$(uname -m)
+[[ $(uname -s) == Linux ]] || fail 'Downloads require Linux.'
+case "$name:$arch" in
+    autojump:*)
+        version=22.5.1
+        sha=765fabda130eb4df70d1c1e5bc172e1d18f8ec22c6b89ff98f1674335292e99f
+        url="https://deb.debian.org/debian/pool/main/a/autojump/autojump_${version}.orig.tar.gz" ;;
+    rg:x86_64|rg:aarch64)
+        version=16.0.0
+        if [[ $arch == x86_64 ]]; then
+            sha=54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0
+        else
+            sha=374f1886be881e8e8683d7107278f7af1b6017fda75eb97de71f5783f42b0110
+        fi
+        package="ripgrep-$version-$arch-unknown-linux-musl"
+        url="https://github.com/BurntSushi/ripgrep/releases/download/$version/$package.tar.gz" ;;
+    clangd:x86_64)
+        version=23.1.0
+        sha=e53b1a96196095faedb7642cf64964f7fb9ad4a0c1f00dd2c172a3d9dcbafdfd
+        url="https://github.com/clangd/clangd/releases/download/$version/clangd-linux-$version.zip" ;;
+    ruff:x86_64)
+        version=0.17.8
+        sha=c7bd5ecaa7d7546b337e0219be60a935b1bb9ef390fa337c7879b691bc022824
+        url="https://files.pythonhosted.org/packages/7e/b2/8c90754ea9ee2adb2b91b2fcf9f38f5e2ca85b8f71c9dbc41f0c01c2fccb/ruff-$version-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" ;;
+    *)
+        fail "No bundled $name for $arch" ;;
+esac
+
+if [[ -n $old && -x $link ]]; then
+    if ! $upgrade || [[ $(printf '%s\n' "$version" "$old" | sort -V | tail -1) == "$old" ]]; then
+        echo "Using $link ($old)"
+        exit 0
+    fi
+fi
+dest="$opt/$name-$version"
+if [[ -e $dest || -L $dest ]]; then fail "Check existing directory: $dest"; fi
+echo "Install $name $version -> $link"
+if [[ $mode == preview ]]; then exit 0; fi
+mkdir -p "$opt" "$HOME/.local/bin"
 work=$(mktemp -d "$opt/.install.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-
-deploy() {
-    local name=$1 version=$2 sha=$3 url=$4
-    local dest="$opt/$name-$version" path="$bin/$name" archive="$cache/${url##*/}"
-    if command -v "$name" >/dev/null; then
-        echo "Using $(command -v "$name")"
-        return
-    fi
-    if [[ $name == clangd ]] && compgen -c | grep -E '^clangd-[0-9]+$' >/dev/null; then
-        echo 'Using versioned clangd from PATH'
-        return
-    fi
-    if [[ -L "$path" && $(readlink "$path") == "$dest/bin/$name" && -x "$path" ]]; then
-        "$path" --version
-        return
-    fi
-    if [[ -e "$path" || -L "$path" || -e "$dest" || -L "$dest" ]]; then
-        echo "Check existing $path and $dest before installing." >&2
-        exit 1
-    fi
-    if [[ ! -f "$archive" ]]; then
-        archive="$work/$name.zip"
-        curl -fLsS --retry 2 --proto '=https' --proto-redir '=https' "$url" -o "$archive"
-    fi
-    printf '%s  %s\n' "$sha" "$archive" | sha256sum -c -
-    local stage="$work/${name}_$version"
-    if [[ $name == clangd ]]; then
-        unzip -q "$archive" -d "$work"
-    else
+archive="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles/${url##*/}"
+if [[ ! -f $archive ]]; then
+    archive="$work/download"
+    curl -fLsS --retry 2 --proto '=https' --proto-redir '=https' "$url" -o "$archive"
+fi
+printf '%s  %s\n' "$sha" "$archive" | sha256sum -c -
+stage="$work/${name}_$version"
+case "$name" in
+    autojump)
+        mkdir -p "$stage/bin"
+        package="autojump-release-v$version"
+        tar -xzf "$archive" -C "$work" "$package/bin" "$package/LICENSE"
+        cp "$work/$package/LICENSE" "$stage/"
+        cp "$work/$package/bin/"{autojump.bash,autojump_*.py} "$stage/bin/"
+        sed '1c#!/usr/bin/env python3' "$work/$package/bin/autojump" > "$stage/bin/autojump"
+        chmod 755 "$stage/bin/autojump" ;;
+    rg)
+        mkdir -p "$stage/bin"
+        tar -xzf "$archive" -C "$work" "$package/rg" "$package/LICENSE-MIT" "$package/COPYING" "$package/UNLICENSE"
+        mv "$work/$package/rg" "$stage/bin/"
+        mv "$work/$package/"* "$stage/" ;;
+    clangd) unzip -q "$archive" -d "$work" ;;
+    ruff)
         mkdir -p "$stage/bin"
         unzip -p "$archive" "ruff-$version.data/scripts/ruff" > "$stage/bin/ruff"
         chmod 755 "$stage/bin/ruff"
-        unzip -p "$archive" "ruff-$version.dist-info/licenses/LICENSE" > "$stage/LICENSE"
-    fi
-    "$stage/bin/$name" --version
-    mv -T "$stage" "$dest"
-    ln -s "$dest/bin/$name" "$path"
-}
-
-deploy clangd 23.1.0 e53b1a96196095faedb7642cf64964f7fb9ad4a0c1f00dd2c172a3d9dcbafdfd \
-    https://github.com/clangd/clangd/releases/download/23.1.0/clangd-linux-23.1.0.zip
-deploy ruff 0.17.8 c7bd5ecaa7d7546b337e0219be60a935b1bb9ef390fa337c7879b691bc022824 \
-    https://files.pythonhosted.org/packages/7e/b2/8c90754ea9ee2adb2b91b2fcf9f38f5e2ca85b8f71c9dbc41f0c01c2fccb/ruff-0.17.8-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+        unzip -p "$archive" "ruff-$version.dist-info/licenses/LICENSE" > "$stage/LICENSE" ;;
+esac
+"$stage/bin/$name" --version
+touch "$stage/.dotfiles"
+mv -T "$stage" "$dest"
+if [[ -n $old ]]; then
+    [[ $(readlink "$link") == "$target" ]] || fail "Changed link: $link"
+    ln -sfnT "$dest/bin/$name" "$link"
+else
+    ln -s "$dest/bin/$name" "$link"
+fi

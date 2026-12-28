@@ -11,7 +11,7 @@
 ./vim/tests/smoke
 ```
 
-安装脚本将 `~/.vimrc` 和 `~/.agignore` 链接到当前仓库，在缺少 vim-plug 时下载它，并同步运行 `:PlugInstall`。已有同名文件或指向其他位置的链接会让安装停止，原文件保持不变。脚本可以重复运行，无需 sudo。可在仓库根目录执行 `./install shell tools` 配置 Bash 并补装 clangd 和 Ruff。
+安装脚本将 `~/.vimrc` 和 `~/.agignore` 链接到当前仓库，在缺少 vim-plug 时下载它，并同步运行 `:PlugInstall`。已有同名文件或指向其他位置的链接会让安装停止，原文件保持不变。脚本可以重复运行，无需 sudo。可在仓库根目录执行 `./install shell clangd ruff` 配置 Bash 并补装 clangd 和 Ruff。
 
 已使用本仓库的机器也可以在 Vim 中执行 `:PlugInstall`，重启后通过 `:PlugStatus` 检查。迁移到新上游的插件使用独立目录。运行 `:PlugClean` 前请检查待删除列表，特别是旧的个人 fork。插件默认安装到 `~/.vim/plugged`，fzf 位于 `~/.fzf`。
 

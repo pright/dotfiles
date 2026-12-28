@@ -4,18 +4,23 @@ root=$(cd -- "$(dirname -- "$0")" && pwd -P)
 config="$HOME/.config/dotfiles"
 fail() { echo "[FAIL] $*" >&2; exit 1; }
 usage() {
-    echo 'Usage: ./install [--dry-run] [--migrate] [--no-plugins] [git vim tmux bin shell tools ...]'
+    echo 'Usage: ./install [--dry-run] [--migrate] [--no-plugins] [git vim tmux bin shell ...]'
+    echo '       ./install [--upgrade] [--dry-run] tools|rg|clangd|ruff|autojump'
+    echo 'Default: git vim tmux bin shell. tools includes rg, clangd, ruff and autojump.'
 }
 
+tools=(rg clangd ruff autojump)
 declare -A modules=()
-migrate=false plugins=true mode=install
+migrate=false plugins=true mode=install upgrade=false
 for arg in "$@"; do
     case "$arg" in
         --migrate) migrate=true ;;
         --dry-run) mode=preview ;;
         --no-plugins) plugins=false ;;
+        --upgrade) upgrade=true ;;
         --help|-h) usage; exit 0 ;;
-        git|vim|tmux|bin|shell|tools) modules[$arg]=1 ;;
+        git|vim|tmux|bin|shell|rg|clangd|ruff|autojump) modules[$arg]=1 ;;
+        tools) for name in "${tools[@]}"; do modules[$name]=1; done ;;
         utils) modules[bin]=1 ;;  # Previous CLI name
         *) usage >&2; fail "Unknown option or module: $arg" ;;
     esac
@@ -24,6 +29,11 @@ selected() { [[ ${modules[$1]-} == 1 ]]; }
 if (( ${#modules[@]} == 0 )); then
     for arg in git vim tmux bin shell; do modules[$arg]=1; done
 fi
+with_tools=false
+for name in "${tools[@]}"; do
+    if selected "$name"; then with_tools=true; fi
+done
+if $upgrade && ! $with_tools; then fail 'Specify tools or a tool name with --upgrade.'; fi
 snapshots="${XDG_DATA_HOME:-$HOME/.local/share}/tmux/resurrect"
 if [[ -d "$HOME/.tmux/resurrect" ]]; then snapshots="$HOME/.tmux/resurrect"; fi
 
@@ -132,7 +142,15 @@ for name in tmux vim; do
         if [[ $mode == install ]]; then "$root/$name/install-plugins"; fi
     fi
 done
-if selected tools; then
-    echo "Install missing clangd and Ruff"
-    if [[ $mode == install ]]; then "$root/tools/install"; fi
+for name in "${tools[@]}"; do
+    if selected "$name"; then "$root/tools/install" "$name" "$mode" "$upgrade"; fi
+done
+if [[ $mode == install ]] && selected autojump && [[ ! -f $config/autojump.sh ]]; then
+    echo 'Run ./install shell and open a new Bash session for j and jc.'
+fi
+if [[ $mode == install ]] && { selected shell || selected bin || $with_tools; }; then
+    case ":$PATH:" in
+        *:"$HOME/.local/bin":*) ;;
+        *) echo 'For Bash, install the shell module and start a new shell or run: . ~/.config/dotfiles/env.sh' ;;
+    esac
 fi

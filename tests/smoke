@@ -74,6 +74,11 @@ before=$PATH
 [[ $PATH == "$before" && $FZF_DEFAULT_COMMAND == 'rg --files' ]]
 [[ $(command -v update_tags) == "$HOME/.local/bin/update_tags" ]]
 
+# Package-managed rg and unrelated binaries must survive --upgrade.
+mkdir -p "$HOME/.local/bin"
+ln -s /usr/bin/rg "$HOME/.local/bin/rg"
+install_config rg --upgrade
+[[ $(readlink "$HOME/.local/bin/rg") == /usr/bin/rg ]]
 mkdir -p project/'skip this' project/__pycache__
 cd project
 git init -q

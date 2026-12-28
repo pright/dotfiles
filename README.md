@@ -35,7 +35,14 @@ Vim 模块安装 vim-plug、插件和 fzf 二进制。需要 Bash 快捷键和�
 
 ## 可选工具
 
-- tools 适用于 Linux x86_64，依赖 curl、unzip 和 sha256sum。版本和校验值在 [tools/install](tools/install)，命令链接放在 `~/.local/bin`。
+```sh
+./install rg              # 仅补装 ripgrep
+./install autojump        # 仅补装 autojump，j 和 jc 由 shell 模块加载
+./install tools           # 补装 rg、autojump、clangd 和 Ruff
+./install tools --upgrade # 升级到仓库指定版本
+```
+
+优先使用已有命令。autojump 的跳转记录保留在本机。下载的工具安装在 `~/.local/opt`，链接到 `~/.local/bin`。升级只切换本仓库管理的链接，保留旧版本。需要 curl、sha256sum 和 tar 或 unzip。[工具版本](tools/install) 支持 Linux x86_64，rg 也支持 ARM64，autojump 使用 Python 3。搜索优先用 rg，其次用 ag，共用[忽略规则](shell/agignore)。
 
 ## 工程工具
 
