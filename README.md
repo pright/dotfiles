@@ -9,7 +9,7 @@ Linux 下的 [Vim](vim/README.md)、[tmux](tmux/README.md)、Git 和 Bash 配置
 ./install --migrate --no-plugins # 从旧目录布局迁移，保留现有插件
 ```
 
-安装使用 Bash 和软链接。发现同名文件或其他来源的链接会停止。shell 模块备份已有的 `~/.bashrc`，加载 PATH 和搜索配置。新开终端生效。
+安装使用 Bash 和软链接。发现同名文件或其他来源的链接会停止。shell 模块备份已有的 `~/.bashrc`，加载提示符、autojump 和 PATH。第三方安装器写入的启动命令原样保留。新开终端生效。
 
 ## Git 与 Gerrit
 

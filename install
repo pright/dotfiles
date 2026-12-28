@@ -97,13 +97,13 @@ if selected vim || selected bin || selected shell; then
     if [[ ! -f $rc ]]; then echo "Create $rc"; fi
 fi
 if selected shell; then
-    link shell/env.sh .config/dotfiles/env.sh
-    hook='[ -r "$HOME/.config/dotfiles/env.sh" ] && . "$HOME/.config/dotfiles/env.sh"'
+    for name in env.sh bashrc promptline.sh autojump.sh; do link "shell/$name" ".config/dotfiles/$name"; done
+    hook='[ -r "$HOME/.config/dotfiles/bashrc" ] && . "$HOME/.config/dotfiles/bashrc"'
     if ! grep -Fxq "$hook" "$HOME/.bashrc" 2>/dev/null; then
         [[ ! -L "$HOME/.bashrc" && ( ! -e "$HOME/.bashrc" || -f "$HOME/.bashrc" ) ]] ||
             fail "Add this hook to your managed .bashrc: $hook"
         activate=true
-        echo "Update ~/.bashrc to load $config/env.sh"
+        echo "Update ~/.bashrc to load $config/bashrc"
     fi
 fi
 
@@ -119,14 +119,7 @@ if [[ $mode == install ]]; then
     fi
     if selected shell; then
         mkdir -p "$HOME/.local/bin"
-        if $activate; then
-            if [[ -f "$HOME/.bashrc" ]]; then
-                backup=$(mktemp "$config/bashrc.before.XXXXXX")
-                cat "$HOME/.bashrc" > "$backup"
-                echo "Saved $backup"
-            fi
-            printf '\n%s\n' "$hook" >> "$HOME/.bashrc"
-        fi
+        if $activate; then "$root/shell/activate" "$migrate" "$hook"; fi
     fi
     if selected tmux; then
         mkdir -p "$snapshots"

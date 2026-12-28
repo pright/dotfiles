@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Install the hook or migrate recognized startup lines. Keep all unrelated Bash settings verbatim.
+set -euo pipefail
+umask 077
+rc="$HOME/.bashrc"
+tmp=$(mktemp "$HOME/.bashrc.XXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+if [[ -f $rc ]]; then
+    backup=$(mktemp "$HOME/.config/dotfiles/bashrc.before.XXXXXX")
+    cat "$rc" > "$backup"
+    echo "Saved $backup"
+    if [[ $1 == true ]]; then
+        while IFS= read -r line || [[ -n $line ]]; do
+            case "$line" in
+                '[ -r "$HOME/.config/dotfiles/env.sh" ] && . "$HOME/.config/dotfiles/env.sh"') ;;
+                'source ~/.promptline.sh') ;;
+                *) printf '%s\n' "$line" ;;
+            esac
+        done < "$backup" > "$tmp"
+    else
+        cat "$backup" > "$tmp"
+    fi
+    chmod --reference="$rc" "$tmp"
+    cmp -s "$backup" "$rc" || { echo 'Concurrent change to .bashrc' >&2; exit 1; }
+fi
+if ! grep -Fxq "$2" "$tmp"; then printf '\n%s\n' "$2" >> "$tmp"; fi
+mv -T "$tmp" "$rc"

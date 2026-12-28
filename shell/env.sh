@@ -1,4 +1,4 @@
-# Source from an interactive shell. Preserve machine-specific overrides.
+# Also works when sourced directly by a non-interactive shell.
 for _dotfiles_dir in "$HOME/.fzf/bin" "$HOME/.local/bin"; do
     case ":${PATH-}:" in
         *:"$_dotfiles_dir":*) ;;
@@ -11,5 +11,9 @@ export PATH
 if command -v rg >/dev/null 2>&1; then
     export RIPGREP_CONFIG_PATH="${RIPGREP_CONFIG_PATH-$HOME/.config/dotfiles/rg.conf}"
     export FZF_DEFAULT_COMMAND="${FZF_DEFAULT_COMMAND-rg --files}"
+elif command -v ag >/dev/null 2>&1; then
+    export FZF_DEFAULT_COMMAND="${FZF_DEFAULT_COMMAND-ag -g .}"
+fi
+if [ -n "${FZF_DEFAULT_COMMAND-}" ]; then
     export FZF_CTRL_T_COMMAND="${FZF_CTRL_T_COMMAND-$FZF_DEFAULT_COMMAND}"
 fi

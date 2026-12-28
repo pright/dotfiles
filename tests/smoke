@@ -16,8 +16,19 @@ refuse() {
         exit 1
     fi
 }
+# A migration may remove old dotfiles hooks only.
+cat > "$work/foreign" <<'EOF'
+# Keep this
+[ -f ~/.fzf.bash ] && source ~/.fzf.bash
+[ -f /usr/share/autojump/autojump.bash ] && source /usr/share/autojump/autojump.bash
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+EOF
+printf 'export PATH="%s/.local/bin:$PATH"\n' "$HOME" >> "$work/foreign"
+cp "$work/foreign" "$HOME/.bashrc"
+echo 'source ~/.promptline.sh' >> "$HOME/.bashrc"
+echo '[ -r "$HOME/.config/dotfiles/env.sh" ] && . "$HOME/.config/dotfiles/env.sh"' >> "$HOME/.bashrc"
 ln -s "$root/utils/bin/update_tags" "$HOME/bin/update_tags"
-echo '# Keep this' > "$HOME/.bashrc"
 echo keep > "$HOME/.vimrc"
 mkdir -p "$HOME/.local/bin"
 ln -s "$root/bin/clean_mess" "$HOME/.local/bin/clean_mess"
@@ -39,11 +50,14 @@ install_config
 ln -s "$work/custom" "$HOME/.local/bin/clean_mess"
 install_config --migrate shell bin
 [[ -L "$HOME/.local/bin/clean_mess" ]]
+head -n "$(wc -l < "$work/foreign")" "$HOME/.bashrc" | cmp - "$work/foreign"
+[[ $(grep -c 'source ~/.fzf.bash' "$HOME/.bashrc") == 1 ]]
 [[ ! -L "$HOME/bin/update_tags" ]]
+! grep -Eq 'promptline|dotfiles/env.sh' "$HOME/.bashrc"
 [[ $(readlink "$HOME/.vimrc") == "$root/vim/vimrc" ]]
 [[ ! -L "$HOME/bin/relink" && -L "$HOME/bin/svndiff" ]]
 [[ $(stat -c %a "$XDG_DATA_HOME/tmux/resurrect") == 700 ]]
-[[ $(grep -c 'dotfiles/env.sh' "$HOME/.bashrc") == 1 ]]
+[[ $(grep -c 'dotfiles/bashrc' "$HOME/.bashrc") == 1 ]]
 grep -Fxq '# Keep this' "$HOME/.config/dotfiles"/bashrc.before.*
 echo -e '[user]\n  name = Work' > "$HOME/.gitconfig-work"
 git -C "$HOME/work/repo" init -q
@@ -53,9 +67,10 @@ git -C "$HOME/work/repo" init -q
 [[ $(git config alias.wc) == 'log --raw --no-merges' ]]
 [[ $(git config user.name) == pright ]]
 [[ -z $(git config --get http.sslVerify) ]]
-. "$HOME/.bashrc"
+# Test the dotfiles hook independently of unmanaged startup commands.
+. "$HOME/.config/dotfiles/bashrc"
 before=$PATH
-. "$HOME/.bashrc"
+. "$HOME/.config/dotfiles/bashrc"
 [[ $PATH == "$before" && $FZF_DEFAULT_COMMAND == 'rg --files' ]]
 [[ $(command -v update_tags) == "$HOME/.local/bin/update_tags" ]]
 
