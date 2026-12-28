@@ -7,7 +7,19 @@ link="$HOME/.local/bin/$name"
 fail() { echo "[FAIL] $*" >&2; exit 1; }
 existing() {
     local path=$1 owner=$2 info
-    echo "Using $path ($owner)"
+    case $mode in
+        check)
+            info=$("$path" --version 2>&1) || fail "$name failed to start"
+            info=${info%%$'\n'*}
+            printf '[OK]   %-16s %s (%s)\n' "$name" "${info%% (*}" "$owner" ;;
+        list)
+            if [[ $owner == managed ]]; then
+                echo "[tool] $path -> $(readlink "$path")"
+            else
+                echo "[external] $name -> $path"
+            fi ;;
+        *) echo "Using $path ($owner)" ;;
+    esac
     exit 0
 }
 
@@ -37,6 +49,11 @@ if [[ -z $old && ( -L $link || -e $link ) ]]; then
     [[ -x $link ]] || fail "Check unmanaged path: $link"
     existing "$link" external
 fi
+if [[ $mode == check ]]; then
+    [[ -x $link ]] || fail "Missing $name"
+    existing "$link" managed
+fi
+if [[ $mode == list && -n $old && -x $link ]]; then existing "$link" managed; fi
 
 arch=$(uname -m)
 [[ $(uname -s) == Linux ]] || fail 'Downloads require Linux.'
@@ -63,6 +80,7 @@ case "$name:$arch" in
         sha=c7bd5ecaa7d7546b337e0219be60a935b1bb9ef390fa337c7879b691bc022824
         url="https://files.pythonhosted.org/packages/7e/b2/8c90754ea9ee2adb2b91b2fcf9f38f5e2ca85b8f71c9dbc41f0c01c2fccb/ruff-$version-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" ;;
     *)
+        if [[ $mode == list ]]; then echo "[unavailable] $name ($arch)"; exit 0; fi
         fail "No bundled $name for $arch" ;;
 esac
 
@@ -73,6 +91,7 @@ if [[ -n $old && -x $link ]]; then
     fi
 fi
 dest="$opt/$name-$version"
+if [[ $mode == list ]]; then echo "[optional] $link -> $dest/bin/$name"; exit 0; fi
 if [[ -e $dest || -L $dest ]]; then fail "Check existing directory: $dest"; fi
 echo "Install $name $version -> $link"
 if [[ $mode == preview ]]; then exit 0; fi

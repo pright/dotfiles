@@ -15,8 +15,10 @@ cd "$HOME/work/demo"
 "$root/install" git --dry-run >/dev/null
 [[ ! -e "$HOME/.gitconfig" && -L "$HOME/.config/dotfiles/git-work" ]]
 "$root/install" git >/dev/null
+"$root/install" git --check >/dev/null
 [[ ! -L "$HOME/.config/dotfiles/git-work" && ! -e "$HOME/.bashrc" ]]
 [[ ! -e "$HOME/.local/bin/update_tags" && -x "$HOME/.local/bin/git-pub" ]]
+[[ $("$root/install" git bin --list | grep -c '/.local/bin/git-pub ->') == 1 ]]
 ln -s "$tmp/foreign" "$HOME/.config/dotfiles/git-work"
 "$root/install" git >/dev/null
 [[ $(readlink "$HOME/.config/dotfiles/git-work") == "$tmp/foreign" ]]

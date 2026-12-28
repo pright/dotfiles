@@ -3,10 +3,12 @@
 Linux 下的 [Vim](vim/README.md)、[tmux](tmux/README.md)、Git 和 Bash 配置。建议克隆到 `~/dotfiles`。
 
 ```sh
+./install --list                 # 所有安装路径，支持指定模块
 ./install --dry-run              # 只预览待执行的操作
 ./install                        # git vim tmux bin shell
 ./install git bin shell          # 只安装指定模块
 ./install --migrate --no-plugins # 从旧目录布局迁移，保留现有插件
+./install --check                # 检查链接、依赖和插件
 ```
 
 安装使用 Bash 和软链接。发现同名文件或其他来源的链接会停止。shell 模块备份已有的 `~/.bashrc`，加载提示符、autojump 和 PATH。第三方安装器写入的启动命令原样保留。新开终端生效。
@@ -31,7 +33,7 @@ git pub review         # 指定远端，目标分支不变
 | 终端剪贴板 | OSC 52 由本地终端支持。X11 回退需要 xsel |
 | C/C++ 开发 | 按项目安装编译器、标准库头文件和构建工具 |
 
-Vim 模块安装 vim-plug、插件和 fzf 二进制。需要 Bash 快捷键和补全时运行 `~/.fzf/install`。tmux 模块安装 TPM 和插件。单独安装 tmux 时，菜单需要另装 fzf。
+Vim 模块安装 vim-plug、插件和 fzf 二进制。需要 Bash 快捷键和补全时运行 `~/.fzf/install`。tmux 模块安装 TPM 和插件。单独安装 tmux 时，菜单需要另装 fzf。`./install --check` 逐项报告结果。`[WARN]` 表示可选功能不可用，`[FAIL]` 表示检查未通过。
 
 ## 可选工具
 
@@ -39,6 +41,7 @@ Vim 模块安装 vim-plug、插件和 fzf 二进制。需要 Bash 快捷键和�
 ./install rg              # 仅补装 ripgrep
 ./install autojump        # 仅补装 autojump，j 和 jc 由 shell 模块加载
 ./install tools           # 补装 rg、autojump、clangd 和 Ruff
+./install tools --check
 ./install tools --upgrade # 升级到仓库指定版本
 ```
 

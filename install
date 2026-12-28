@@ -4,9 +4,10 @@ root=$(cd -- "$(dirname -- "$0")" && pwd -P)
 config="$HOME/.config/dotfiles"
 fail() { echo "[FAIL] $*" >&2; exit 1; }
 usage() {
-    echo 'Usage: ./install [--dry-run] [--migrate] [--no-plugins] [git vim tmux bin shell ...]'
-    echo '       ./install [--upgrade] [--dry-run] tools|rg|clangd|ruff|autojump'
+    echo 'Usage: ./install [--check|--list|--dry-run] [--migrate] [--no-plugins] [git vim tmux bin shell ...]'
+    echo '       ./install [--upgrade] [--check|--list|--dry-run] tools|rg|clangd|ruff|autojump'
     echo 'Default: git vim tmux bin shell. tools includes rg, clangd, ruff and autojump.'
+    echo 'Use --list to show all destinations including optional tools, or specify modules.'
 }
 
 tools=(rg clangd ruff autojump)
@@ -16,6 +17,8 @@ for arg in "$@"; do
     case "$arg" in
         --migrate) migrate=true ;;
         --dry-run) mode=preview ;;
+        --check) mode=check ;;
+        --list) mode=list ;;
         --no-plugins) plugins=false ;;
         --upgrade) upgrade=true ;;
         --help|-h) usage; exit 0 ;;
@@ -28,6 +31,9 @@ done
 selected() { [[ ${modules[$1]-} == 1 ]]; }
 if (( ${#modules[@]} == 0 )); then
     for arg in git vim tmux bin shell; do modules[$arg]=1; done
+    if [[ $mode == list ]]; then
+        for name in "${tools[@]}"; do modules[$name]=1; done
+    fi
 fi
 with_tools=false
 for name in "${tools[@]}"; do
@@ -37,10 +43,14 @@ if $upgrade && ! $with_tools; then fail 'Specify tools or a tool name with --upg
 snapshots="${XDG_DATA_HOME:-$HOME/.local/share}/tmux/resurrect"
 if [[ -d "$HOME/.tmux/resurrect" ]]; then snapshots="$HOME/.tmux/resurrect"; fi
 
+if [[ $mode == check ]]; then . "$root/tools/check.sh"; fi
+
 # Preflight all links. Migration accepts only the previous two layouts.
-sources=() targets=() retired=()
+sources=() targets=() retired=() link_count=0
 link() {
     local src="$root/$1" dst="$HOME/$2" old=${3-} target
+    (( ++link_count ))
+    if [[ $mode == list ]]; then echo "[link] $dst -> $src"; return 0; fi
     [[ -f "$src" ]] || fail "Missing $src"
     if [[ -L "$dst" ]]; then
         target=$(readlink -m "$dst")
@@ -53,7 +63,7 @@ link() {
     fi
     sources+=("$src")
     targets+=("$dst")
-    echo "$dst -> $src"
+    if [[ $mode == check ]]; then echo "[FAIL] Missing link    $dst -> $src"; else echo "$dst -> $src"; fi
 }
 if selected git || selected bin; then
     [[ -x "$root/bin/git-pub" ]] || fail "Missing executable: $root/bin/git-pub"
@@ -65,15 +75,15 @@ if selected git; then
     legacy="$config/git-work"
     if [[ -L $legacy && $(readlink -m "$legacy") == "$root/git/work" ]]; then
         retired+=("$legacy")
-        echo "Obsolete link: $legacy"
+        if [[ $mode != list ]]; then echo "Obsolete link: $legacy"; fi
     fi
 fi
 if selected vim; then
     link vim/vimrc .vimrc vimrc/_vimrc
-    if $plugins; then command -v vim >/dev/null || fail 'Vim is required.'; fi
+    if [[ $mode != list ]] && $plugins; then command -v vim >/dev/null || fail 'Vim is required.'; fi
 fi
 if selected tmux; then
-    tmux -V | awk -F '[ .]' '$2 > 3 || ($2 == 3 && int($3) >= 2) { ok=1 } END { exit !ok }' ||
+    [[ $mode == list ]] || tmux -V | awk -F '[ .]' '$2 > 3 || ($2 == 3 && int($3) >= 2) { ok=1 } END { exit !ok }' ||
         fail 'tmux 3.2 or newer is required.'
     link tmux/tmux_line.conf .tmux_line.conf tmuxconf/_tmux_line.conf
     link tmux/tmux.conf .tmux.conf tmuxconf/_tmux.conf
@@ -91,7 +101,7 @@ if selected bin; then
         if [[ $file == "$HOME/.local/bin/clean_mess" && $target == "$root/bin/clean_mess" ]] ||
             { $migrate && [[ $target == "$root/utils/bin/$name" || $target == "$HOME/config/utils/bin/$name" ]]; }; then
             retired+=("$file")
-            echo "Obsolete link: $file"
+            if [[ $mode != list ]]; then echo "Obsolete link: $file"; fi
         fi
     done
 fi
@@ -102,20 +112,39 @@ if selected vim || selected bin || selected shell; then
     link shell/agignore .agignore vimrc/_agignore
     rc="$config/rg.conf"
     rg_option="--ignore-file=$HOME/.agignore"
-    if [[ -L $rc || ( -e $rc && ! -f $rc ) ]]; then fail "Unmanaged path: $rc"; fi
-    if [[ -f $rc && $(cat "$rc") != "$rg_option" ]]; then fail "Unmanaged config: $rc"; fi
-    if [[ ! -f $rc ]]; then echo "Create $rc"; fi
+    if [[ $mode == list ]]; then
+        echo "[file] $rc"
+    else
+        if [[ -L $rc || ( -e $rc && ! -f $rc ) ]]; then fail "Unmanaged path: $rc"; fi
+        if [[ -f $rc && $(cat "$rc") != "$rg_option" ]]; then fail "Unmanaged config: $rc"; fi
+        if [[ ! -f $rc && $mode != check ]]; then echo "Create $rc"; fi
+    fi
 fi
 if selected shell; then
     for name in env.sh bashrc promptline.sh autojump.sh; do link "shell/$name" ".config/dotfiles/$name"; done
     hook='[ -r "$HOME/.config/dotfiles/bashrc" ] && . "$HOME/.config/dotfiles/bashrc"'
-    if ! grep -Fxq "$hook" "$HOME/.bashrc" 2>/dev/null; then
+    if [[ $mode == list ]]; then
+        echo "[hook] $HOME/.bashrc (backup before change: $config/bashrc.before.*)"
+        echo "[dir]  $HOME/.local/bin"
+        echo "[data] ${XDG_DATA_HOME:-$HOME/.local/share}/autojump/ (when used)"
+    elif ! grep -Fxq "$hook" "$HOME/.bashrc" 2>/dev/null; then
         [[ ! -L "$HOME/.bashrc" && ( ! -e "$HOME/.bashrc" || -f "$HOME/.bashrc" ) ]] ||
             fail "Add this hook to your managed .bashrc: $hook"
         activate=true
-        echo "Update ~/.bashrc to load $config/bashrc"
+        if [[ $mode != check ]]; then echo "Update ~/.bashrc to load $config/bashrc"; fi
     fi
 fi
+if [[ $mode == list ]]; then
+    if selected vim && $plugins; then
+        printf '[plugin] %s\n' "$HOME"/{.vim/autoload/plug.vim,.vim/plugged/,.fzf/}
+        printf '[data] %s\n' "$HOME"/.vim/{backup,swap,undo}/
+    fi
+    if selected tmux; then
+        if $plugins; then echo "[plugin] $HOME/.tmux/plugins/"; fi
+        echo "[data] $snapshots/"
+    fi
+fi
+if [[ $mode == check ]]; then check_installed; fi
 
 if [[ $mode == install ]]; then
     for i in "${!targets[@]}"; do
@@ -137,7 +166,7 @@ if [[ $mode == install ]]; then
     fi
 fi
 for name in tmux vim; do
-    if selected "$name" && $plugins; then
+    if selected "$name" && $plugins && [[ $mode == install || $mode == preview ]]; then
         echo "Install missing $name plugins"
         if [[ $mode == install ]]; then "$root/$name/install-plugins"; fi
     fi
@@ -153,4 +182,8 @@ if [[ $mode == install ]] && { selected shell || selected bin || $with_tools; };
         *:"$HOME/.local/bin":*) ;;
         *) echo 'For Bash, install the shell module and start a new shell or run: . ~/.config/dotfiles/env.sh' ;;
     esac
+fi
+if [[ $mode == check ]]; then
+    if (( warnings > 0 )); then echo "Checks passed with $warnings optional warning(s)."
+    else echo 'All checks passed.'; fi
 fi

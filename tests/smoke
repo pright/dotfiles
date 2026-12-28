@@ -16,6 +16,13 @@ refuse() {
         exit 1
     fi
 }
+# Listing must work before installation without creating files.
+"$root/install" --list > "$work/paths"
+grep -Fq "$HOME/.local/bin/update_tags -> $root/bin/update_tags" "$work/paths"
+grep -Fq "$HOME/.config/dotfiles/rg.conf" "$work/paths"
+grep -Fq "$HOME/.tmux/plugins/" "$work/paths"
+grep -Fq autojump "$work/paths"
+[[ ! -e "$HOME/.config" && ! -e "$HOME/.local" && ! -e "$HOME/.bashrc" ]]
 # A migration may remove old dotfiles hooks only.
 cat > "$work/foreign" <<'EOF'
 # Keep this
@@ -52,6 +59,9 @@ install_config --migrate shell bin
 [[ -L "$HOME/.local/bin/clean_mess" ]]
 head -n "$(wc -l < "$work/foreign")" "$HOME/.bashrc" | cmp - "$work/foreign"
 [[ $(grep -c 'source ~/.fzf.bash' "$HOME/.bashrc") == 1 ]]
+"$root/install" --check --no-plugins > "$work/report"
+grep -q '^\[OK\].*Symlinks' "$work/report"
+grep -q '^\[OK\].*ripgrep' "$work/report"
 [[ ! -L "$HOME/bin/update_tags" ]]
 ! grep -Eq 'promptline|dotfiles/env.sh' "$HOME/.bashrc"
 [[ $(readlink "$HOME/.vimrc") == "$root/vim/vimrc" ]]
@@ -79,6 +89,7 @@ mkdir -p "$HOME/.local/bin"
 ln -s /usr/bin/rg "$HOME/.local/bin/rg"
 install_config rg --upgrade
 [[ $(readlink "$HOME/.local/bin/rg") == /usr/bin/rg ]]
+install_config rg --check
 mkdir -p project/'skip this' project/__pycache__
 cd project
 git init -q
