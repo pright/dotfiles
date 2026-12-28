@@ -3,9 +3,6 @@
 	email = pright.xj@gmail.com
 [includeIf "gitdir:~/work/"]
 	path = ~/.gitconfig-work
-[push]
-	default = simple
-	# default = matching
 [branch]
 	autosetuprebase = always
 [diff]
@@ -17,11 +14,9 @@
 	conflictstyle = diff3
 [mergetool]
 	prompt = false
-[github]
-	user = pright
-#[gc]
-	#auto = 0
 [alias]
+	# Fallback when ~/.local/bin is not on PATH.
+	pub = "!\"$HOME/.local/bin/git-pub\""
 	cl = "clone"
 	sm = "submodule"
 	sma = "submodule add"
@@ -37,7 +32,6 @@
 	ca = "commit --amend"
 	pl = "pull --rebase"
 	ps = "push"
-	pub = "!f() { git push -u ${1:-origin} HEAD:`git config branch.$(git name-rev --name-only HEAD).merge | sed -e 's@refs/heads/@refs/for/@'`; }; f"
 	mg = "merge --no-ff"
 	co = "checkout"
 	br = "branch"
@@ -46,7 +40,7 @@
 	rbc = "rebase --continue"
 	pa = "!f(){ git pull \"$@\" && git submodule update --init --recursive; }; f"
 	par = "!f(){ git pull \"$@\" && git submodule update --init --recursive --remote; }; f"
-	wc = "whatchanged"
+	wc = "log --raw --no-merges"
 [core]
 	excludesfile = ~/.gitignore
 	whitespace = trailing-space,space-before-tab
@@ -56,5 +50,3 @@
 	whitespace = fix
 [credential]
 	helper = cache
-[color]
-	ui = auto

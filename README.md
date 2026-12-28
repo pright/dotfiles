@@ -11,6 +11,16 @@ Linux 下的 [Vim](vim/README.md)、[tmux](tmux/README.md)、Git 和 Bash 配置
 
 安装使用 Bash 和软链接。发现同名文件或其他来源的链接会停止。shell 模块备份已有的 `~/.bashrc`，加载 PATH 和搜索配置。新开终端生效。
 
+## Git 与 Gerrit
+
+`./install git` 和 `./install bin` 都会安装 `~/.local/bin/git-pub`。单装 Git 时无需配置 PATH。所有仓库都能用 `git pub`，只有 `~/work/` 下的仓库会额外读取 `~/.gitconfig-work`。
+
+```sh
+git pub --show         # 仅预览目标，不联网
+git pub                # 推送到 origin 的 refs/for/<上游分支>
+git pub review         # 指定远端，目标分支不变
+```
+
 ## 新机器依赖
 
 | 功能 | 另行准备 |

@@ -106,6 +106,9 @@ if executable('ruff')
 endif
 
 " gist-vim
+if !exists('g:github_user') && empty($GITHUB_USER)
+    let g:github_user = 'pright'
+endif
 let g:gist_detect_filetype = 1
 
 " vim-snipmate

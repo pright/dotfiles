@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Submit the current branch for Gerrit review without changing its upstream.
+set -euo pipefail
+
+die() { echo "git pub: $*" >&2; exit 1; }
+usage='Usage: git pub [--show] [remote]'
+show=false
+remote=
+for arg in "$@"; do
+    case $arg in
+        -h|--help) echo "$usage"; exit 0 ;;
+        --show) show=true ;;
+        -*|'') die "$usage" ;;
+        *) [[ -z $remote ]] || die "$usage"; remote=$arg ;;
+    esac
+done
+remote=${remote:-origin}
+
+# A tag or a different branch may point at the same commit as HEAD.
+branch=$(git branch --show-current)
+[[ -n $branch ]] || die 'Detached HEAD. Switch to a local branch first.'
+git rev-parse -q --verify HEAD >/dev/null || die 'No commit to publish.'
+mapfile -d '' -t merges < <(git config --null --get-all "branch.$branch.merge")
+(( ${#merges[@]} )) || die "No upstream configured for $branch."
+(( ${#merges[@]} == 1 )) || die "Multiple upstream branches configured for $branch."
+merge=${merges[0]}
+[[ $merge == refs/heads/?* ]] || die "Expected a branch upstream for $branch."
+git check-ref-format "$merge" || die 'Invalid upstream branch.'
+# Gerrit interprets a percent sign as the beginning of push options.
+[[ $merge != *%* ]] || die "Ambiguous Gerrit target: $merge"
+target="refs/for/${merge#refs/heads/}"
+
+if $show; then
+    printf '%s -> %s %s\n' "$branch" "$remote" "$target"
+    exit 0
+fi
+exec git push -- "$remote" "HEAD:$target"

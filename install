@@ -45,9 +45,18 @@ link() {
     targets+=("$dst")
     echo "$dst -> $src"
 }
+if selected git || selected bin; then
+    [[ -x "$root/bin/git-pub" ]] || fail "Missing executable: $root/bin/git-pub"
+    link bin/git-pub .local/bin/git-pub
+fi
 if selected git; then
     link git/gitignore .gitignore gitconfig/_gitignore
     link git/gitconfig .gitconfig gitconfig/_gitconfig
+    legacy="$config/git-work"
+    if [[ -L $legacy && $(readlink -m "$legacy") == "$root/git/work" ]]; then
+        retired+=("$legacy")
+        echo "Obsolete link: $legacy"
+    fi
 fi
 if selected vim; then
     link vim/vimrc .vimrc vimrc/_vimrc
@@ -61,7 +70,7 @@ if selected tmux; then
 fi
 if selected bin; then
     for file in "$root"/bin/*; do
-        [[ -f $file && -x $file ]] || continue
+        [[ -f $file && -x $file && $file != "$root/bin/git-pub" ]] || continue
         link "bin/${file##*/}" ".local/bin/${file##*/}"
     done
     # Always retire our own obsolete link. Older layouts require --migrate.

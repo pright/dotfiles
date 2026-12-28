@@ -48,6 +48,9 @@ grep -Fxq '# Keep this' "$HOME/.config/dotfiles"/bashrc.before.*
 echo -e '[user]\n  name = Work' > "$HOME/.gitconfig-work"
 git -C "$HOME/work/repo" init -q
 [[ $(git -C "$HOME/work/repo" config user.name) == Work ]]
+[[ $(git -C "$HOME/work/repo" config alias.pub) == *git-pub* ]]
+[[ -z $(git config github.user) ]]
+[[ $(git config alias.wc) == 'log --raw --no-merges' ]]
 [[ $(git config user.name) == pright ]]
 [[ -z $(git config --get http.sslVerify) ]]
 . "$HOME/.bashrc"
@@ -91,4 +94,5 @@ update_tags --clean >/dev/null
 [[ -f ctags.files && -L cscope.files && -f main.c ]]
 [[ -f .active.swp && -f tracked~ && -L link~ && -f 'dir one/tags' && -f 'dir one/path~' ]]
 [[ -e "$HOME/.vim/backup/sample~" ]]
+"$root/tests/git-pub"
 echo 'Installer, migration, identity, search, indexing and cleanup passed.'

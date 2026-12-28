@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Offline tests with a separate HOME and no configured remotes.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+unset GIT_DIR GIT_WORK_TREE GIT_CONFIG_GLOBAL GIT_CONFIG_COUNT GIT_EXEC_PATH
+export HOME="$tmp/git only" XDG_CONFIG_HOME="$tmp/config" PATH=/usr/bin:/bin
+export GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=never
+mkdir -p "$HOME/.config/dotfiles" "$HOME/work/demo" "$tmp/mock"
+ln -s "$root/git/work" "$HOME/.config/dotfiles/git-work"
+cd "$HOME/work/demo"
+
+# Git alone, no Bash startup file or PATH change.
+"$root/install" git --dry-run >/dev/null
+[[ ! -e "$HOME/.gitconfig" && -L "$HOME/.config/dotfiles/git-work" ]]
+"$root/install" git >/dev/null
+[[ ! -L "$HOME/.config/dotfiles/git-work" && ! -e "$HOME/.bashrc" ]]
+[[ ! -e "$HOME/.local/bin/update_tags" && -x "$HOME/.local/bin/git-pub" ]]
+ln -s "$tmp/foreign" "$HOME/.config/dotfiles/git-work"
+"$root/install" git >/dev/null
+[[ $(readlink "$HOME/.config/dotfiles/git-work") == "$tmp/foreign" ]]
+
+git init -q
+git symbolic-ref HEAD refs/heads/main
+git commit -qm initial --allow-empty
+git config branch.main.merge refs/heads/main
+git checkout -qb topic
+git tag same-commit
+git config branch.topic.remote origin
+git config branch.topic.merge refs/heads/release/v2
+[[ $(git pub --show) == 'topic -> origin refs/for/release/v2' ]]
+[[ $(git pub --show review) == 'topic -> review refs/for/release/v2' ]]
+
+# Record the final arguments without invoking git push.
+cat > "$tmp/mock/git" <<'MOCK'
+#!/bin/sh
+if [ "$1" = push ]; then
+    printf '%s\n' "$@" > "$PUB_CAPTURE"
+    exit 0
+fi
+exec /usr/bin/git "$@"
+MOCK
+chmod +x "$tmp/mock/git"
+export PUB_CAPTURE="$tmp/args"
+PATH="$tmp/mock:$PATH" "$HOME/.local/bin/git-pub" review
+printf '%s\n' push -- review HEAD:refs/for/release/v2 | cmp - "$PUB_CAPTURE"
+
+reject() {
+    if git pub --show "$@" >/dev/null 2>&1; then echo 'Unexpected preview success' >&2; exit 1; fi
+}
+reject --bad-option
+reject review extra
+git config --add branch.topic.merge refs/heads/other
+reject
+git config --unset-all branch.topic.merge
+reject
+git checkout -q --detach
+reject
+
+# Bin alone exposes the external subcommand to Git via PATH.
+export HOME="$tmp/bin-only"
+"$root/install" bin >/dev/null
+[[ ! -e "$HOME/.gitconfig" ]]
+git checkout -q main
+[[ $(PATH="$HOME/.local/bin:$PATH" git pub --show) == 'main -> origin refs/for/main' ]]
+echo 'Git-only and bin-only installations and Gerrit destinations passed.'
