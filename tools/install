@@ -5,12 +5,23 @@ name=$1 mode=$2 upgrade=$3
 opt="$HOME/.local/opt"
 link="$HOME/.local/bin/$name"
 fail() { echo "[FAIL] $*" >&2; exit 1; }
+tool_version() {
+    local path=$1 expected=$2 info
+    if [[ $name == tmux ]]; then
+        info=$("$path" -V) || return 1
+        [[ $info == "tmux $expected" ]] || fail "Expected tmux $expected at $path"
+        echo "$info"
+    else
+        "$path" --version 2>&1
+    fi
+}
 existing() {
     local path=$1 owner=$2 info
     case $mode in
         check)
-            info=$("$path" --version 2>&1) || fail "$name failed to start"
+            info=$(tool_version "$path" "${old-}") || fail "$name failed to start"
             info=${info%%$'\n'*}
+            if [[ $name == tmux ]]; then info=${info#tmux }; fi
             printf '[OK]   %-16s %s (%s)\n' "$name" "${info%% (*}" "$owner" ;;
         list)
             if [[ $owner == managed ]]; then
@@ -27,7 +38,8 @@ current=$(command -v "$name" || :)
 if [[ $name == clangd && -z $current && ! -L $link ]]; then
     current=$(compgen -c | grep -E '^clangd-[0-9]+$' | sort -Vu | tail -1 || :)
 fi
-if [[ -n $current && $current != "$link" ]]; then
+# Only explicit tmux-bin requests may shadow a system command.
+if [[ $name != tmux && -n $current && $current != "$link" ]]; then
     existing "$current" external
 fi
 
@@ -37,7 +49,9 @@ if [[ -L $link ]]; then
     if [[ $target == "$opt/$name-"*"/bin/$name" ]]; then
         old=${target#"$opt/$name-"}
         old=${old%"/bin/$name"}
-        if [[ ! $old =~ ^[0-9]+(\.[0-9]+)+$ ]]; then old=; fi
+        if [[ $name == tmux ]]; then
+            [[ $old =~ ^[0-9]+\.[0-9]+[a-z]?$ ]] || old=
+        elif [[ ! $old =~ ^[0-9]+(\.[0-9]+)+$ ]]; then old=; fi
         # Versions installed before the ownership marker was introduced.
         case "$name-$old" in
             clangd-23.1.0|ruff-0.17.8) ;;
@@ -46,11 +60,12 @@ if [[ -L $link ]]; then
     fi
 fi
 if [[ -z $old && ( -L $link || -e $link ) ]]; then
+    if [[ $name == tmux && $mode != list ]]; then fail "Unmanaged tmux: $link"; fi
     [[ -x $link ]] || fail "Check unmanaged path: $link"
     existing "$link" external
 fi
 if [[ $mode == check ]]; then
-    [[ -x $link ]] || fail "Missing $name"
+    [[ -x $link ]] || fail "Missing $link"
     existing "$link" managed
 fi
 if [[ $mode == list && -n $old && -x $link ]]; then existing "$link" managed; fi
@@ -58,6 +73,15 @@ if [[ $mode == list && -n $old && -x $link ]]; then existing "$link" managed; fi
 arch=$(uname -m)
 [[ $(uname -s) == Linux ]] || fail 'Downloads require Linux.'
 case "$name:$arch" in
+    tmux:x86_64|tmux:aarch64)
+        version=3.8a
+        if [[ $arch == x86_64 ]]; then
+            sha=246a351ab97115f5ed73b76e34cf483e7fdfbee36ba0b1d2ccac6b3210b59c20
+        else
+            arch=arm64
+            sha=8ded7724c932105d36caa6a3ba841f9dd4f31ae825c4c5e1edce8fd9a30ecca2
+        fi
+        url="https://github.com/tmux/tmux-builds/releases/download/v$version/tmux-$version-linux-$arch.tar.gz" ;;
     autojump:*)
         version=22.5.1
         sha=765fabda130eb4df70d1c1e5bc172e1d18f8ec22c6b89ff98f1674335292e99f
@@ -86,6 +110,7 @@ esac
 
 if [[ -n $old && -x $link ]]; then
     if ! $upgrade || [[ $(printf '%s\n' "$version" "$old" | sort -V | tail -1) == "$old" ]]; then
+        if [[ $name == tmux ]]; then tool_version "$link" "$old" >/dev/null; fi
         echo "Using $link ($old)"
         exit 0
     fi
@@ -106,6 +131,9 @@ fi
 printf '%s  %s\n' "$sha" "$archive" | sha256sum -c -
 stage="$work/${name}_$version"
 case "$name" in
+    tmux)
+        mkdir -p "$stage/bin"
+        tar -xzf "$archive" -C "$stage/bin" tmux ;;
     autojump)
         mkdir -p "$stage/bin"
         package="autojump-release-v$version"
@@ -126,7 +154,7 @@ case "$name" in
         chmod 755 "$stage/bin/ruff"
         unzip -p "$archive" "ruff-$version.dist-info/licenses/LICENSE" > "$stage/LICENSE" ;;
 esac
-"$stage/bin/$name" --version
+tool_version "$stage/bin/$name" "$version"
 touch "$stage/.dotfiles"
 mv -T "$stage" "$dest"
 if [[ -n $old ]]; then

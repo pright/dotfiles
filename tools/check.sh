@@ -36,7 +36,8 @@ if selected vim; then
     if $plugins; then need curl tar gzip; fi
 fi
 if selected tmux; then
-    need tmux sed awk
+    need sed awk
+    if ! selected tmux-bin; then need tmux; fi
     optional infocmp 'tmux-256color detection disabled'
     optional xsel 'X11 clipboard disabled; OSC 52 still works with compatible terminals'
 fi
@@ -65,7 +66,7 @@ if selected vim || selected bin || selected shell; then
 fi
 if $with_tools; then
     need curl sha256sum
-    if selected rg || selected autojump; then need tar gzip; fi
+    if selected rg || selected autojump || selected tmux-bin; then need tar gzip; fi
     if selected autojump; then need python3; fi
     if selected clangd || selected ruff; then need unzip; fi
 fi
@@ -93,7 +94,7 @@ check_installed() {
         else bad 'Vim plugins' 'check :PlugStatus'; fi
     fi
     if selected tmux; then
-        ok tmux "$(tmux -V | cut -d' ' -f2)"
+        if ! selected tmux-bin; then ok tmux "$(tmux -V | cut -d' ' -f2)"; fi
         if $plugins; then
             local absent=()
             while read -r name; do

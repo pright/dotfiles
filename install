@@ -5,7 +5,7 @@ config="$HOME/.config/dotfiles"
 fail() { echo "[FAIL] $*" >&2; exit 1; }
 usage() {
     echo 'Usage: ./install [--check|--list|--dry-run] [--migrate] [--no-plugins] [git vim tmux bin shell ...]'
-    echo '       ./install [--upgrade] [--check|--list|--dry-run] tools|rg|clangd|ruff|autojump'
+    echo '       ./install [--upgrade] [--check|--list|--dry-run] tools|rg|clangd|ruff|autojump|tmux-bin'
     echo 'Default: git vim tmux bin shell. tools includes rg, clangd, ruff and autojump.'
     echo 'Use --list to show all destinations including optional tools, or specify modules.'
 }
@@ -22,7 +22,7 @@ for arg in "$@"; do
         --no-plugins) plugins=false ;;
         --upgrade) upgrade=true ;;
         --help|-h) usage; exit 0 ;;
-        git|vim|tmux|bin|shell|rg|clangd|ruff|autojump) modules[$arg]=1 ;;
+        git|vim|tmux|tmux-bin|bin|shell|rg|clangd|ruff|autojump) modules[$arg]=1 ;;
         tools) for name in "${tools[@]}"; do modules[$name]=1; done ;;
         utils) modules[bin]=1 ;;  # Previous CLI name
         *) usage >&2; fail "Unknown option or module: $arg" ;;
@@ -32,10 +32,12 @@ selected() { [[ ${modules[$1]-} == 1 ]]; }
 if (( ${#modules[@]} == 0 )); then
     for arg in git vim tmux bin shell; do modules[$arg]=1; done
     if [[ $mode == list ]]; then
+        modules[tmux-bin]=1
         for name in "${tools[@]}"; do modules[$name]=1; done
     fi
 fi
 with_tools=false
+if selected tmux-bin; then with_tools=true; fi
 for name in "${tools[@]}"; do
     if selected "$name"; then with_tools=true; fi
 done
@@ -104,7 +106,7 @@ if selected vim; then
     if [[ $mode != list ]] && $plugins; then command -v vim >/dev/null || fail 'Vim is required.'; fi
 fi
 if selected tmux; then
-    [[ $mode == list ]] || tmux -V | awk -F '[ .]' '$2 > 3 || ($2 == 3 && int($3) >= 2) { ok=1 } END { exit !ok }' ||
+    [[ $mode == list ]] || selected tmux-bin || tmux -V | awk -F '[ .]' '$2 > 3 || ($2 == 3 && int($3) >= 2) { ok=1 } END { exit !ok }' ||
         fail 'tmux 3.2 or newer is required.'
     link tmux/tmux_line.conf .tmux_line.conf tmuxconf/_tmux_line.conf
     link tmux/tmux.conf .tmux.conf tmuxconf/_tmux.conf
@@ -165,6 +167,14 @@ if [[ $mode == list ]]; then
         echo "[data] $snapshots/"
     fi
 fi
+
+# Install selected tools before activating Git or running plugin installers.
+for name in "${tools[@]}"; do
+    if selected "$name"; then "$root/tools/install" "$name" "$mode" "$upgrade"; fi
+done
+if selected tmux-bin; then
+    "$root/tools/install" tmux "$mode" "$upgrade"
+fi
 if [[ $mode == check ]]; then check_installed; fi
 
 if [[ $mode == install ]]; then
@@ -195,11 +205,14 @@ fi
 for name in tmux vim; do
     if selected "$name" && $plugins && [[ $mode == install || $mode == preview ]]; then
         echo "Install missing $name plugins"
-        if [[ $mode == install ]]; then "$root/$name/install-plugins"; fi
+        if [[ $mode == install ]]; then
+            if [[ $name == tmux ]] && selected tmux-bin; then
+                PATH="$HOME/.local/bin:$PATH" "$root/tmux/install-plugins"
+            else
+                "$root/$name/install-plugins"
+            fi
+        fi
     fi
-done
-for name in "${tools[@]}"; do
-    if selected "$name"; then "$root/tools/install" "$name" "$mode" "$upgrade"; fi
 done
 if [[ $mode == install ]] && selected git; then
     work_name=$(git config --file "$HOME/.gitconfig-local" --get user.name || :)
@@ -215,7 +228,10 @@ if [[ $mode == install ]] && selected autojump && [[ ! -f $config/autojump.sh ]]
 fi
 if [[ $mode == install ]] && { selected shell || selected bin || $with_tools; }; then
     case ":$PATH:" in
-        *:"$HOME/.local/bin":*) ;;
+        *:"$HOME/.local/bin":*)
+            if selected tmux-bin && [[ $(command -v tmux || :) != "$HOME/.local/bin/tmux" ]]; then
+                echo 'Put ~/.local/bin first on PATH to use the installed tmux.'
+            fi ;;
         *) echo 'For Bash, install the shell module and start a new shell or run: . ~/.config/dotfiles/env.sh' ;;
     esac
 fi

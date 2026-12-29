@@ -5,8 +5,16 @@
 Requires tmux 3.2+, Git and Bash. Optional: `fzf` for the menu, `xsel` for X11.
 
 ```sh
-./install tmux    # from the dotfiles root
+./install tmux                # configure the tmux on PATH
+./install tmux-bin tmux       # install the pinned binary and configure tmux
+./install tmux-bin --check
+./install tmux-bin --upgrade
 ```
+
+Only `tmux-bin` installs the [official Linux build](https://github.com/tmux/tmux-builds)
+for x86_64 or ARM64. Put `~/.local/bin` first on PATH and run `hash -r` in Bash.
+Use `tmux -V` for the client and `tmux display -p '#{version}'` for the running server.
+Existing sessions keep their server version until they end.
 
 With OSC 52 enabled in the SSH terminal, copying in tmux also sets the local clipboard.
 

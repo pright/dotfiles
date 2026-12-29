@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Exercise the optional binary independently of the system tmux and any server.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+export HOME="$work/home" XDG_CACHE_HOME="$work/cache" XDG_DATA_HOME="$work/data"
+export PATH="$work/bin:/usr/bin:/bin"
+unset TMUX TMUX_PANE
+mkdir -p "$work/bin" "$HOME" "$XDG_CACHE_HOME/dotfiles"
+printf '#!/bin/sh\necho "tmux 2.9"\n' > "$work/bin/tmux"
+printf '#!/bin/sh\ntouch "$HOME/download-attempted"\nexit 1\n' > "$work/bin/curl"
+chmod +x "$work/bin/"*
+run() { "$root/install" --no-plugins "$@"; }
+refuse() { if run "$@" >/dev/null 2>&1; then echo "Unexpected success: $*" >&2; exit 1; fi; }
+
+link="$HOME/.local/bin/tmux"
+refuse tmux --dry-run
+refuse tmux-bin --check
+run tools --list > "$work/tools"
+if grep -Fq "$link" "$work/tools"; then exit 1; fi
+run --list > "$work/all"
+grep -Fq "$link -> " "$work/all"
+run tmux tmux-bin --dry-run > "$work/plan"
+grep -Fq " -> $link" "$work/plan"
+[[ ! -e "$HOME/.local" && ! -e "$HOME/.tmux.conf" ]]
+
+mkdir -p "$HOME/.local/bin"
+ln -s "$work/bin/tmux" "$link"
+refuse tmux-bin --upgrade
+[[ $(readlink "$link") == "$work/bin/tmux" ]]
+old="$HOME/.local/opt/tmux-3.2a"
+mkdir -p "$old/bin"
+printf '#!/bin/sh\n[ "$1" = -V ] && echo "tmux 3.2a"\n' > "$old/bin/tmux"
+chmod +x "$old/bin/tmux"
+ln -sfn "$old/bin/tmux" "$link"
+refuse tmux-bin --upgrade
+touch "$old/.dotfiles"
+run tmux-bin --check > "$work/check"
+grep -Fq '3.2a (managed)' "$work/check"
+run tmux-bin >/dev/null
+run tmux-bin --upgrade --dry-run > "$work/plan"
+version=$(awk '/^Install tmux / {print $3}' "$work/plan")
+[[ -n $version ]]
+arch=$(uname -m)
+if [[ $arch == aarch64 ]]; then arch=arm64; fi
+echo corrupt > "$XDG_CACHE_HOME/dotfiles/tmux-$version-linux-$arch.tar.gz"
+refuse tmux-bin tmux --upgrade
+[[ ! -e "$HOME/download-attempted" && ! -e "$HOME/.tmux.conf" ]]
+[[ $(readlink "$link") == "$old/bin/tmux" && ! -e "$HOME/.local/opt/tmux-$version" ]]
+echo 'tmux-bin selection, version checks, ownership and failed upgrades passed.'
