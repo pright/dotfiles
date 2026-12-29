@@ -1,6 +1,6 @@
 # Vim 配置
 
-面向 Linux 终端下的 Vim 8.2 及以上版本。使用 vim-plug，保留 ctags、cscope 和 CCTree。C/C++ 可以按机器启用 clangd，Python 使用 Jedi 和可选的 Ruff。
+面向 Linux 终端下的 Vim 8.2 及以上版本。使用 vim-plug，保留 ctags 和 cscope。C/C++ 可以按机器启用 clangd，Python 使用 Jedi 和可选的 Ruff。
 
 ## 安装和升级
 
@@ -55,6 +55,12 @@ CompileFlags:
 
 对于只读源码工程，可在 `.clangd` 中使用 `CompileFlags.Add` 补充 `-I`、`-D` 等参数。配置只允许 clangd 查询 `/usr/bin/` 下的 cc、c++、gcc 和 g++。交叉编译需要另行检查编译数据库和可信的编译器路径。
 
+### Linux 内核和大型工程
+
+共享服务器建议先用默认的两个工作线程，关闭后台全项目索引。clangd 仍会解析打开的文件及其头文件，首次打开和修改公共头文件后可能较慢。依赖未打开源文件的引用查询可以交给 cscope。需要跨工程语义引用时再开启后台索引，首次建立索引会增加 CPU、内存和磁盘开销。
+
+内核构建完成后，在支持该目标的内核版本中可用 `make compile_commands.json`，沿用实际构建的 `O=`、架构等参数。也可用内核自带的 `scripts/clang-tools/gen_compile_commands.py` 从构建目录的 `.cmd` 文件生成数据库。只构建了部分模块时，数据库只会覆盖相应的编译单元。先用下方的 `--check` 检查对应源码，按工程处理不兼容的编译选项。
+
 ### 排查问题
 
 1. 在 Vim 中执行 `:echo &filetype` 和 `:verbose setlocal omnifunc?`。clangd 已连接时 C/C++ 的值为 `lsp#complete`。若显示 `omni#cpp#complete#Main`，当前使用传统补全。
@@ -68,9 +74,22 @@ clangd --check=src/main.cpp --compile-commands-dir=build \
 
 ctags 和 cscope 可以与 clangd 一起使用。建议在工程根目录启动 Vim，cscope 会读取当前目录的 `cscope.out` 或 `$CSCOPE_DB`。标签文件从当前文件所在目录及工作目录向上查找。在仓库根目录执行 `./install bin shell`，新开终端即可使用 `update_tags`。
 
+### 索引更新和软链接
+
+`Space u` 异步生成索引，`Space U` 同步生成。成功后自动连接或刷新 cscope 数据库。
+
+默认跟随源码文件和目录软链接，包括工程外的 SDK。索引按真实路径去重，搜索可能显示同一文件的不同路径。断链和循环链接会触发警告，`update_tags` 会跳过它们。扫描失败时保留原索引。大型工程和来源不明的目录可按需关闭跟随。
+
+```sh
+update_tags --no-follow                # 只影响本次索引
+DOTFILES_FOLLOW_SYMLINKS=0 vim main.c  # 本次 Vim 的索引、项目搜索和文件列表
+```
+
+要在所有 Vim 会话中关闭，可在 `~/.vimrc.local` 设置 `let $DOTFILES_FOLLOW_SYMLINKS = '0'`。要同时影响终端里的 `update_tags` 和 fzf 默认命令，在加载 shell 配置前设置 `export DOTFILES_FOLLOW_SYMLINKS=0`。仍可用 `update_tags --follow` 单次开启。直接运行 `rg` 和 `ag` 的行为不变。
+
 ## 常用快捷键
 
-Leader 是空格。表中快捷键默认在普通模式使用。
+Leader 是空格。表中快捷键默认在普通模式使用。按 `Space Tab` 可以搜索当前映射。
 
 | 按键 | 功能 |
 | --- | --- |
@@ -87,21 +106,24 @@ Leader 是空格。表中快捷键默认在普通模式使用。
 | `Space ih` / `Space is` / `Space ihn` | 分屏打开光标下的头文件、对应实现、下一个同名文件。已取消插入模式映射 |
 | `Ctrl-]` / `Ctrl-O` / `Ctrl-I` | 标签跳转、后退、前进 |
 | `Ctrl-_` 后接 `s g c t e f i d` 之一 | cscope 查询 |
-| `Space u` / `Space Space u` | 异步、同步调用 update_tags |
-| `F10` / `F10 r` | 加载 CCTree 缓存、从 cscope.out 重建 |
+| `Space u` / `Space U` | 异步、同步调用 update_tags |
 | `Space jd` / `Space jg` / `Space jn` / `Space jr` | Jedi 跳转、赋值、引用、重命名 |
 | `Space vp` / `Space vl` / `Space vs` | Vimux 输入命令、重跑、发送段落或选区 |
 | `Space vm` / `Space vmc` / `Space vma` | make、make clean、输入 make 参数 |
 
-### LSP 快捷键
+### C/C++ 调用查询和 LSP
 
-只对启用 LSP 的 C/C++ 缓冲区生效。
+将光标放到函数名上，按 `Space lc` 查看谁调用它，按 `Space lC` 查看它调用谁。结果进入 quickfix，可用 `Space n`、`Space p` 逐项查看。clangd 连接后使用 LSP，否则使用 cscope，需要先建索引。CCTree 已移除，`F10` 留空。
+
+默认关闭 clangd 后台索引，跨文件调用可能查不全。用 `Ctrl-_` 后接 `c` 或 `d` 可以直接查询 cscope，方向与上面两键一致。
+
+以下快捷键仅在启用 LSP 的 C/C++ 缓冲区中生效。
 
 | 按键 | 功能 |
 | --- | --- |
-| `gd` / `gD` / `gr` | 定义、声明、引用 |
+| `gD` | 跳转到声明 |
 | `K` / `Space ld` / `Space li` | 悬浮文档、预览定义、跳转实现 |
-| `Space lr` / `Space la` / `Space lf` | 重命名、代码操作、格式化 |
+| `Space la` / `Space lf` | 代码操作、格式化 |
 | `[d` / `]d` / `Space ls` | 上一个诊断、下一个诊断、服务状态 |
 
 ### 项目搜索和批量替换

@@ -33,4 +33,16 @@ ln -s "$plugins/plugged" "$HOME/.vim/plugged"
 ln -s "$fzf" "$HOME/.fzf"
 echo 'let g:enable_lsp = 0' > "$HOME/.vimrc.local"
 check_vim 'file one.c' -S "$repo/tests/smoke.vim"
+if command -v cscope >/dev/null && command -v ctags >/dev/null && vim --version | grep -q '+cscope'; then
+    export PATH="$repo/../bin:$PATH"
+    mkdir ../sdk
+    echo 'int external_marker(void) {return 0;}' > ../sdk/sdk.c
+    ln -s ../sdk linked
+    ln -s . loop
+    ln -s missing 'broken link.c'
+    echo 'int main(void) {return external_marker();}' > main.c
+    DOTFILES_FOLLOW_SYMLINKS=0 check_vim main.c \
+        '+ProjectSearch external_marker' '+if len(getqflist()) != 1 | cquit | endif' '+qa!'
+    check_vim main.c -S "$repo/tests/index.vim"
+fi
 echo 'Vim startup, fallback, snippets, mappings and search passed.'

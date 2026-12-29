@@ -59,6 +59,8 @@ if s:use_lsp
         nmap <buffer> gD <Plug>(lsp-declaration)
         nmap <buffer> gr <Plug>(lsp-references)
         nmap <buffer> K <Plug>(lsp-hover)
+        nmap <buffer> <leader>lc <Plug>(lsp-call-hierarchy-incoming)
+        nmap <buffer> <leader>lC <Plug>(lsp-call-hierarchy-outgoing)
         nmap <buffer> <leader>li <Plug>(lsp-implementation)
         nmap <buffer> <leader>ld <Plug>(lsp-peek-definition)
         nmap <buffer> <leader>lr <Plug>(lsp-rename)

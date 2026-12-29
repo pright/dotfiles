@@ -40,7 +40,6 @@ execute 'source' fnameescape(expand('<sfile>:p:h') . '/lsp.vim')
 
 Plug 'vim-scripts/DoxygenToolkit.vim', { 'for': ['c', 'cpp'] }
 Plug 'preservim/nerdcommenter', { 'as': 'preservim-nerdcommenter' }
-Plug 'hari-rangarajan/CCTree', { 'as': 'hari-rangarajan-CCTree' }
 Plug 'davidhalter/jedi-vim', { 'do': 'git submodule update --init', 'for': 'python' }
 Plug 'MarcWeber/vim-addon-mw-utils'
 Plug 'tomtom/tlib_vim'

@@ -6,11 +6,17 @@ if has('cscope') && executable('cscope')
     set nocsverb
     " add any database in current directory
     if filereadable("cscope.out")
-        cs add cscope.out
+        execute 'cs add' fnameescape(fnamemodify('cscope.out', ':p'))
     elseif filereadable($CSCOPE_DB)
         execute 'cs add' fnameescape($CSCOPE_DB)
     endif
     set csverb
+    " Use cscope until the language server attaches to the buffer.
+    augroup vimrc_calls
+        autocmd!
+        autocmd FileType c,cpp nmap <buffer> <leader>lc <C-_>c
+        autocmd FileType c,cpp nmap <buffer> <leader>lC <C-_>d
+    augroup END
     set cscopequickfix=s-,c-,d-,i-,t-,e-
     nnoremap <C-_>s :cs find s <C-R>=expand("<cword>")<CR><CR>
     nnoremap <C-_>g :cs find g <C-R>=expand("<cword>")<CR><CR>
@@ -22,15 +28,32 @@ if has('cscope') && executable('cscope')
     nnoremap <C-_>d :cs find d <C-R>=expand("<cword>")<CR><CR>
 endif
 
-" ctags
+" Capture the database path before AsyncRun starts. The user can change
+" directories before the command finishes.
 if executable('update_tags')
-    if has('cscope') && executable('cscope')
-        nnoremap <silent> <leader>u :AsyncRun -silent -post=:cs\ reset update_tags<CR>
-        nnoremap <silent> <leader><leader>u :!update_tags<CR>:cs reset<CR><CR>
-    else
-        nnoremap <silent> <leader>u :AsyncRun -silent update_tags<CR>
-        nnoremap <silent> <leader><leader>u :!update_tags<CR>
-    endif
+    function! s:RefreshCscope(db, status) abort
+        if a:status != 0 || !has('cscope') || !executable('cscope') || !filereadable(a:db)
+            return
+        endif
+        if cscope_connection(2, a:db)
+            cs reset
+        else
+            execute 'cs add' fnameescape(a:db)
+        endif
+    endfunction
+
+    function! s:UpdateTags(async) abort
+        let l:db = fnamemodify('cscope.out', ':p')
+        if a:async && exists(':AsyncRun') == 2
+            let l:post = printf('call %sRefreshCscope(%s, g:asyncrun_code)', expand('<SID>'), string(l:db))
+            call asyncrun#run('', {'silent': 1, 'post': l:post}, 'update_tags')
+        else
+            !update_tags
+            call s:RefreshCscope(l:db, v:shell_error)
+        endif
+    endfunction
+    nnoremap <silent> <leader>u :call <SID>UpdateTags(1)<CR>
+    nnoremap <silent> <leader>U :call <SID>UpdateTags(0)<CR>
 endif
 
 " a.vim
@@ -61,24 +84,6 @@ nnoremap <silent> <leader>da :DoxAuthor<CR>
 nnoremap <silent> <leader>df :Dox<CR>
 nnoremap <silent> <leader>db :DoxBlock<CR>
 nnoremap <silent> <leader>dc O/** */<Left><Left>
-
-" CCTree
-" using my own command to generate cctree.out because cctree cannot parse the
-" one which ccglue generates.
-nnoremap <silent> <F10> :MyCCTreeLoadXRefDB<CR>
-nnoremap <silent> <F10>r :MyCCTreeLoadDB<CR>
-
-command! -nargs=0 MyCCTreeLoadXRefDB call MyCCTreeLoadDBFunc(0)
-command! -nargs=0 MyCCTreeLoadDB call MyCCTreeLoadDBFunc(1)
-
-function! MyCCTreeLoadDBFunc(rebuild) abort
-    if a:rebuild || !filereadable("cctree.out")
-        CCTreeLoadDB cscope.out
-        CCTreeSaveXRefDB cctree.out
-    else
-        CCTreeLoadXRefDBFromDisk cctree.out
-    endif
-endfunction
 
 " Jedi
 let g:jedi#goto_assignments_command = '<leader>jg'
