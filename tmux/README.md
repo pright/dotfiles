@@ -31,12 +31,13 @@ Prefix: `Ctrl-b`
 | `c` | New window |
 | `g` | Floating shell in the current directory (`Ctrl-d` to close) |
 | `F` | Open tmux-fzf |
-| `/` | Search backwards (plain text) |
+| `/` | Search backwards |
 | `[` | Enter copy mode |
 | `]` / `=` | Paste / choose buffer |
 | `Ctrl-y` / `Ctrl-p` | Copy latest buffer to X11 / paste from X11 |
 | `Ctrl-s` / `Ctrl-r` | Save / restore sessions |
 | `R` | Reload config |
 
-Copy mode: `/` / `?` search forward / backward (plain text), `n` / `N` next / previous match.
+In copy mode, `/` searches forward and `?` searches backward. Use `n` and `N` to repeat or reverse the search.
+All three prompts use plain text on tmux 3.2 and 3.3, and regular expressions on 3.4 and later.
 `v` select, `Ctrl-v` rectangle, `y` or Enter copy.
