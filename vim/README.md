@@ -25,6 +25,8 @@
 let g:enable_lsp = 1
 let g:clangd_threads = 2
 let g:clangd_background_index = 0
+" let g:DoxygenToolkit_authorName = 'Your Name'
+" let $DOTFILES_FOLLOW_SYMLINKS = '0'
 " let g:clangd_path = '/opt/llvm/bin/clangd'
 " let g:airline_powerline_fonts = 0
 ```
@@ -103,13 +105,14 @@ Leader 是空格。表中快捷键默认在普通模式使用。按 `Space Tab` 
 | `Ctrl-N` | 多光标选择下一个匹配项 |
 | `Space mtm` | 切换表格模式，表格操作前缀改为 `Space mt` |
 | `Space a` | 切换头文件和源文件 |
-| `Space ih` / `Space is` / `Space ihn` | 分屏打开光标下的头文件、对应实现、下一个同名文件。已取消插入模式映射 |
+| `Space ih` / `Space is` / `Space in` | 分屏打开光标下的头文件、对应实现、下一个同名文件。已取消插入模式映射 |
 | `Ctrl-]` / `Ctrl-O` / `Ctrl-I` | 标签跳转、后退、前进 |
 | `Ctrl-_` 后接 `s g c t e f i d` 之一 | cscope 查询 |
 | `Space u` / `Space U` | 异步、同步调用 update_tags |
-| `Space jd` / `Space jg` / `Space jn` / `Space jr` | Jedi 跳转、赋值、引用、重命名 |
+| `gd` / `gr` / `Space lr` | 跳到定义、查找引用、重命名。C/C++ 使用 clangd，Python 使用 Jedi |
+| `Space jg` / `Space js` | Jedi 跳转到赋值处、类型存根 |
 | `Space vp` / `Space vl` / `Space vs` | Vimux 输入命令、重跑、发送段落或选区 |
-| `Space vm` / `Space vmc` / `Space vma` | make、make clean、输入 make 参数 |
+| `Space vm` / `Space vc` / `Space va` | make、make clean、输入 make 参数 |
 
 ### C/C++ 调用查询和 LSP
 

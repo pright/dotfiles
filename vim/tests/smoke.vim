@@ -2,7 +2,14 @@ call assert_equal('c', &filetype)
 call assert_equal('omni#cpp#complete#Main', &omnifunc)
 call assert_equal('', mapcheck(' ', 'i'))
 call assert_equal(':IHS<CR>', maparg(' ih', 'n'))
+call assert_equal('Test Author', g:DoxygenToolkit_authorName)
 call assert_equal('', maparg('<F10>', 'n'))
+call assert_equal('', maparg(' ihn', 'n'))
+call assert_equal(':IHN<CR>', maparg(' in', 'n'))
+if executable('tmux')
+    call assert_match('make clean', maparg(' vc', 'n'))
+    call assert_match('VimuxPromptCommand', maparg(' va', 'n'))
+endif
 call assert_equal('yes', g:DoxygenToolkit_briefTag_funcName)
 call assert_equal(0, g:airline#extensions#tmuxline#enabled)
 call assert_equal(1, &undofile)
@@ -20,6 +27,11 @@ ProjectSearch MissingNoResults
 call assert_equal([], getqflist())
 
 edit sample.py
+if has('python3')
+    call assert_match('jedi#goto()', maparg('gd', 'n'))
+    call assert_match('jedi#usages()', maparg('gr', 'n'))
+    call assert_match('jedi#rename()', maparg(' lr', 'n'))
+endif
 call assert_equal(':cn<CR>', maparg(' n', 'n'))
 call assert_equal(':History<CR>', maparg(' r', 'n'))
 call assert_notmatch('jedi', maparg(' g', 'n'))

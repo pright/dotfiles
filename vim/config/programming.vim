@@ -64,6 +64,8 @@ augroup vimrc_alternate
     autocmd User a.vim silent! iunmap <leader>ih
     autocmd User a.vim silent! iunmap <leader>is
     autocmd User a.vim silent! iunmap <leader>ihn
+    autocmd User a.vim silent! nunmap <leader>ihn
+    autocmd User a.vim nnoremap <silent> <leader>in :IHN<CR>
 augroup END
 
 " OmniCppComplete
@@ -78,7 +80,7 @@ let OmniCpp_MayCompleteArrow = 1
 let OmniCpp_MayCompleteScope = 1
 
 " DoxygenToolkit
-let g:DoxygenToolkit_authorName="pright"
+let g:DoxygenToolkit_authorName = get(g:, 'DoxygenToolkit_authorName', 'pright')
 let g:DoxygenToolkit_briefTag_funcName="yes"
 nnoremap <silent> <leader>da :DoxAuthor<CR>
 nnoremap <silent> <leader>df :Dox<CR>
@@ -87,9 +89,9 @@ nnoremap <silent> <leader>dc O/** */<Left><Left>
 
 " Jedi
 let g:jedi#goto_assignments_command = '<leader>jg'
-let g:jedi#usages_command = '<leader>jn'
-let g:jedi#rename_command = '<leader>jr'
-let g:jedi#goto_command = '<leader>jd'
+let g:jedi#usages_command = 'gr'
+let g:jedi#rename_command = '<leader>lr'
+let g:jedi#goto_command = 'gd'
 let g:jedi#goto_stubs_command = '<leader>js'
 
 " Ruff checks the unsaved buffer, using its filename for project settings.
