@@ -25,6 +25,7 @@ refuse() {
 }
 # Listing must work before installation without creating files.
 "$root/install" --list > "$work/paths"
+grep -Fq "$HOME/.local/bin/update_compdb -> $root/bin/update_compdb" "$work/paths"
 grep -Fq "$HOME/.local/bin/update_tags -> $root/bin/update_tags" "$work/paths"
 grep -Fq "$HOME/.config/dotfiles/rg.conf" "$work/paths"
 grep -Fq "$HOME/.tmux/plugins/" "$work/paths"
@@ -80,8 +81,16 @@ install_config git --check
 [[ $(git config --file "$HOME/.gitconfig" --no-includes user.email) == pright.xj@gmail.com ]]
 install_config
 [[ ! -L "$HOME/.local/bin/clean_mess" ]]
+# A normal bin install migrates the old name, but never takes over a foreign link.
+ln -s "$root/bin/update_clangd" "$HOME/.local/bin/update_clangd"
+install_config bin --dry-run
+[[ -L "$HOME/.local/bin/update_clangd" ]]
+install_config bin
+[[ ! -L "$HOME/.local/bin/update_clangd" && -x "$HOME/.local/bin/update_compdb" ]]
+ln -s "$work/custom" "$HOME/.local/bin/update_clangd"
 ln -s "$work/custom" "$HOME/.local/bin/clean_mess"
 install_config --migrate shell bin
+[[ $(readlink "$HOME/.local/bin/update_clangd") == "$work/custom" ]]
 [[ -L "$HOME/.local/bin/clean_mess" ]]
 head -n "$(wc -l < "$work/foreign")" "$HOME/.bashrc" | cmp - "$work/foreign"
 [[ $(grep -c 'source ~/.fzf.bash' "$HOME/.bashrc") == 1 ]]
@@ -141,6 +150,7 @@ before=$PATH
     . "$HOME/.config/dotfiles/env.sh"
     [[ $FZF_CTRL_T_COMMAND == 'rg --files' ]]
 )
+[[ $(command -v update_compdb) == "$HOME/.local/bin/update_compdb" ]]
 [[ $(command -v update_tags) == "$HOME/.local/bin/update_tags" ]]
 
 # Package-managed rg and unrelated binaries must survive --upgrade.
@@ -208,5 +218,6 @@ update_tags --clean >/dev/null
 [[ -f ctags.files && -L cscope.files && -f main.c ]]
 [[ -f .active.swp && -f tracked~ && -L link~ && -f 'dir one/tags' && -f 'dir one/path~' ]]
 [[ -e "$HOME/.vim/backup/sample~" ]]
+"$root/tests/update_compdb"
 "$root/tests/git-pub"
 echo 'Installer, migration, identity, search, indexing and cleanup passed.'

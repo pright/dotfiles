@@ -80,9 +80,25 @@ function! s:ProjectSearch(pattern) abort
     if empty(l:lines)
         echo 'No matches'
     endif
+    return !empty(l:lines)
 endfunction
+
+function! s:SearchWord() abort
+    let l:word = expand('<cword>')
+    if s:ProjectSearch(escape(l:word, '\.^$*+?()[]{}|'))
+        " Match rg/ag smart-case and grep's case-sensitive fallback.
+        let l:case = &grepprg =~# '--smart-case' && l:word !~# '\u' ? '\c' : '\C'
+        let @/ = '\V' . l:case . escape(l:word, '\')
+        return 1
+    endif
+    return v:hlsearch
+endfunction
+
 command! -nargs=+ ProjectSearch call <SID>ProjectSearch(<q-args>)
-nnoremap <silent> <F5> :call <SID>ProjectSearch(expand('<cword>'))<CR>
+" Vim restores the highlighting state when a function returns. Set it in the mapping.
+nnoremap <silent> <F5> :let v:hlsearch = <SID>SearchWord()<CR>
+nmap <silent> <leader>w <F5>
+nnoremap <silent> <leader>/ :BLines<CR>
 nnoremap <silent> <leader>lt :call <SID>ProjectSearch('TODO<Bar>FIXME<Bar>XXX')<CR>
 
 " fzf.vim
@@ -129,14 +145,6 @@ let g:fzf_commands_expect = 'alt-enter,ctrl-x'
 nmap <leader><tab> <plug>(fzf-maps-n)
 xmap <leader><tab> <plug>(fzf-maps-x)
 omap <leader><tab> <plug>(fzf-maps-o)
-
-" Insert mode completion
-imap <c-x><c-p> <plug>(fzf-complete-path)
-imap <c-x><c-f> <plug>(fzf-complete-file)
-imap <c-x><c-l> <plug>(fzf-complete-buffer-line)
-
-" Advanced customization using autoload functions
-inoremap <expr> <c-x><c-k> fzf#vim#complete#word({'left': '15%'})
 
 nnoremap <silent> <leader>f :Files<CR>
 nnoremap <silent> <leader>t :BTags<CR>

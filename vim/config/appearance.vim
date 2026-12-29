@@ -17,6 +17,11 @@ elseif !empty(globpath(&runtimepath, 'colors/blackboard.vim'))
     colorscheme blackboard
 endif
 
+" Keep the matching word visible on the selected quickfix row.
+if synIDtrans(hlID('QuickFixLine')) == synIDtrans(hlID('Search'))
+    highlight! link QuickFixLine CursorLine
+endif
+
 " vim-airline
 let g:airline#extensions#whitespace#enabled = 0
 " Keep tmux-continuum’s save command in status-right.

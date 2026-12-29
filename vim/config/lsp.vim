@@ -32,7 +32,7 @@ if s:use_lsp
     let g:lsp_diagnostics_float_insert_mode_enabled = 0
     let s:clangd_cmd = [s:clangd, '-j=' . max([1, get(g:, 'clangd_threads', 2)]),
                 \ '--query-driver=/usr/bin/c++,/usr/bin/cc,/usr/bin/g++,/usr/bin/gcc']
-    if !get(g:, 'clangd_background_index', 0)
+    if !get(g:, 'clangd_background_index', 1)
         call add(s:clangd_cmd, '--background-index=false')
     endif
 
@@ -55,12 +55,8 @@ if s:use_lsp
             return
         endif
         setlocal omnifunc=lsp#complete
-        nmap <buffer> gd <Plug>(lsp-definition)
         nmap <buffer> gD <Plug>(lsp-declaration)
-        nmap <buffer> gr <Plug>(lsp-references)
         nmap <buffer> K <Plug>(lsp-hover)
-        nmap <buffer> <leader>lc <Plug>(lsp-call-hierarchy-incoming)
-        nmap <buffer> <leader>lC <Plug>(lsp-call-hierarchy-outgoing)
         nmap <buffer> <leader>li <Plug>(lsp-implementation)
         nmap <buffer> <leader>ld <Plug>(lsp-peek-definition)
         nmap <buffer> <leader>lr <Plug>(lsp-rename)

@@ -37,7 +37,7 @@ git pub review         # 指定远端，目标分支不变
 | 编辑和终端 | Vim 8.2+、tmux 3.2+。Jedi 需要 Vim 支持 +python3 |
 | 源码索引 | Python 3、Universal Ctags 和用于交叉引用的 cscope。Ubuntu 可用 `sudo apt install universal-ctags cscope` |
 | 终端剪贴板 | OSC 52 由本地终端支持。X11 回退需要 xsel |
-| C/C++ 开发 | 按项目安装编译器、标准库头文件和构建工具 |
+| C/C++ 开发 | 按项目安装编译器、标准库头文件和构建工具。仅在需要捕获实际编译命令时安装 Bear，Ubuntu 可用 `sudo apt install bear` |
 
 Vim 模块安装 vim-plug、插件和 fzf 二进制。需要 Bash 快捷键和补全时运行 `~/.fzf/install`。tmux 模块安装 TPM 和插件。单独安装 tmux 时，菜单需要另装 fzf。`./install --check` 逐项报告结果。`[WARN]` 表示可选功能不可用，`[FAIL]` 表示检查未通过。
 
@@ -57,6 +57,7 @@ Vim 模块安装 vim-plug、插件和 fzf 二进制。需要 Bash 快捷键和�
 
 ## 工程工具
 
+- `update_compdb` 在源码根目录检查并复用编译数据库，支持内核、已配置的 CMake 工程、普通 Makefile 的 `make -Bn` 预演和显式 Bear 构建。用 `--check` 只读检查，其他构建目录用 `--build-dir` 指定。见 [Vim 的编译数据库说明](vim/README.md#准备编译数据库)。
 - `update_tags` 在工程根目录生成索引。需要 Python 3 和 Universal Ctags，可选 cscope。`.skipdirs` 每行一个相对目录。含空格的路径只进 ctags。
 - `update_tags`、Vim 项目搜索和 fzf 默认跟随软链接，可能访问工程外目录。索引按真实路径去重。单次索引可用 `update_tags --no-follow`，统一关闭可在加载配置前设置 `export DOTFILES_FOLLOW_SYMLINKS=0`。
 - `update_tags --clean` 只清理当前目录的六个索引文件，跳过软链接和 Git 跟踪的文件。加 `--dry-run` 可预览。

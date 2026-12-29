@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# Exercise database discovery, generation and failure handling without a full build.
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+tool="$root/bin/update_compdb"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+refuse() {
+    if "$tool" "$@" >"$work/log" 2>&1; then
+        echo "Unexpected success: $*" >&2
+        exit 1
+    fi
+}
+
+mkdir -p "$work/project/out dir" "$work/stub"
+cd "$work/project"
+refuse --check
+refuse make
+refuse --check -- make
+refuse --
+refuse --build-dir missing
+echo '[]' > compile_commands.json
+refuse
+echo '[{"file":"demo.c","directory":"/tmp","arguments":[]}]' > compile_commands.json
+refuse --check
+echo '[{"directory":"/tmp","command":"cc -c demo.c","file":"demo.c"}]' > 'out dir/compile_commands.json'
+refuse --build-dir 'out dir'
+mv compile_commands.json invalid.json
+refuse --check --build-dir 'out dir'
+[[ ! -e compile_commands.json ]]
+"$tool" --build-dir 'out dir'
+[[ compile_commands.json -ef 'out dir/compile_commands.json' ]]
+"$tool" --check
+"$tool" --build-dir 'out dir'
+refuse -- make
+
+mkdir -p "$work/kernel/scripts/clang-tools" "$work/kernel/out/kernel"
+cd "$work/kernel"
+cat > scripts/clang-tools/gen_compile_commands.py <<'PY'
+import json, sys
+from pathlib import Path
+build = Path(sys.argv[sys.argv.index('-d') + 1])
+assert (build / 'kernel/.demo.o.cmd').exists()
+out = Path(sys.argv[sys.argv.index('-o') + 1])
+out.write_text(json.dumps([dict(directory=str(build), file='demo.c', arguments=['cc', '-c', 'demo.c'])]))
+PY
+refuse --build-dir out
+echo '$(error Kernel database must take priority over Make)' > out/Makefile
+touch out/kernel/.demo.o.cmd
+refuse --check --build-dir out
+[[ ! -e out/compile_commands.json ]]
+"$tool" --build-dir out
+"$tool" --check
+[[ compile_commands.json -ef out/compile_commands.json ]]
+
+mkdir -p "$work/standalone"
+cd "$work/standalone"
+printf '%s\n' -Iinclude -DDEMO > compile_flags.txt
+"$tool" --check | grep -q compile_flags.txt
+"$tool" | grep -q compile_flags.txt
+[[ ! -e compile_commands.json ]]
+
+if command -v make >/dev/null; then
+    mkdir -p "$work/plain/src" "$work/plain/include dir"
+    cd "$work/plain"
+    touch src/main.c src/lib.c
+    echo -Iinclude > compile_flags.txt
+    cat > Makefile <<'MAKE'
+all:
+	$(CC) -O2 -Wall -I"include dir" -DNAME='a b' -o demo \
+	    src/main.c src/lib.c -L. -lm
+MAKE
+    "$tool" --check | grep -q compile_flags.txt
+    [[ ! -e compile_commands.json ]]
+    "$tool"
+    [[ ! -e demo ]]
+    python3 - <<'PY'
+import json, os
+entries = json.load(open('compile_commands.json'))
+assert [e['file'] for e in entries] == ['src/main.c', 'src/lib.c']
+for entry in entries:
+    assert entry['directory'] == os.getcwd()
+    assert entry['arguments'][1:] == ['-O2', '-Wall', '-Iinclude dir', '-DNAME=a b', '-c', entry['file']]
+PY
+    sha256sum compile_commands.json > "$work/old"
+    echo '$(error Should not run when a database exists)' > Makefile
+    "$tool"
+    "$tool" --check
+    sha256sum -c "$work/old"
+
+    mkdir -p "$work/cpp/out dir"
+    cd "$work/cpp"
+    touch 'demo one.cpp' 'out dir/demo.o'
+    cat > 'out dir/GNUmakefile' <<'MAKE'
+demo.o:
+	ccache /opt/bin/arm-linux-gnueabihf-g++-12 -std=c++17 -I ../include -MMD -MF demo.d -c "../demo one.cpp" -odemo.o
+MAKE
+    "$tool" --build-dir 'out dir'
+    "$tool" --check
+    [[ compile_commands.json -ef 'out dir/compile_commands.json' ]]
+    python3 - <<'PY'
+import json, os
+entry, = json.load(open('compile_commands.json'))
+assert entry['directory'] == os.path.abspath('out dir')
+assert entry['arguments'] == ['/opt/bin/arm-linux-gnueabihf-g++-12', '-std=c++17', '-I', '../include', '-c', '../demo one.cpp']
+PY
+
+    mkdir "$work/mixed"
+    cd "$work/mixed"
+    touch first.c second.cpp third.c
+    printf 'all:\n\tcc -x c first.c -xc++ second.cpp -x none third.c -o demo\n' > Makefile
+    "$tool"
+    python3 - <<'CHECK'
+import json
+entries = json.load(open('compile_commands.json'))
+assert [e['arguments'] for e in entries] == [
+    ['cc', '-x', 'c', '-c', 'first.c'],
+    ['cc', '-x', 'c++', '-c', 'second.cpp'],
+    ['cc', '-c', 'third.c'],
+]
+CHECK
+
+    mkdir "$work/complex"
+    cd "$work/complex"
+    touch main.c
+    cat > makefile <<'MAKE'
+$(shell touch make-was-read)
+all:
+	cc -c main.c
+	cd src && ./build.sh
+MAKE
+    refuse --check
+    [[ ! -e make-was-read ]]
+    refuse
+    grep -q Bear "$work/log"
+    [[ ! -e main.o && ! -e compile_commands.json ]]
+    printf 'all:\n\tcc @opts.rsp -c main.c\n' > makefile
+    refuse
+    [[ ! -e compile_commands.json ]]
+    printf 'all:\n\tcc -c main.c\n\t$(error no build configuration)\n' > makefile
+    refuse
+    [[ ! -e compile_commands.json ]]
+fi
+
+mkdir "$work/bear"
+cd "$work/bear"
+echo '$(error Explicit Bear commands must bypass make discovery)' > Makefile
+cat > "$work/stub/bear" <<'SH'
+#!/bin/sh
+set -eu
+test "$1" = --output && test "$3" = -- && test "$4" = make && test "$5" = 'target name' || exit 3
+echo '[{"directory":"/tmp","file":"demo.c","arguments":["cc","demo.c"]}]' > "$2"
+exit "${BEAR_EXIT:-0}"
+SH
+chmod +x "$work/stub/bear"
+export PATH="$work/stub:$PATH"
+BEAR_EXIT=1 refuse -- make 'target name'
+[[ ! -e compile_commands.json ]]
+"$tool" -- make 'target name'
+"$tool" --check
+sha256sum compile_commands.json > "$work/sum"
+refuse -- make 'target name'
+sha256sum -c "$work/sum"
+
+if command -v cmake >/dev/null && command -v cc >/dev/null && command -v make >/dev/null; then
+    mkdir "$work/cmake"
+    cd "$work/cmake"
+    printf '%s\n' 'cmake_minimum_required(VERSION 3.16)' 'project(demo C)' 'add_executable(demo main.c)' > CMakeLists.txt
+    echo 'int main(void) {return 0;}' > main.c
+    cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=OFF >/dev/null
+    refuse --check
+    "$tool"
+    "$tool" --check
+    [[ compile_commands.json -ef build/compile_commands.json && ! -e build/demo ]]
+fi
+echo 'Compilation database tests passed.'

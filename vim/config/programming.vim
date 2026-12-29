@@ -11,12 +11,6 @@ if has('cscope') && executable('cscope')
         execute 'cs add' fnameescape($CSCOPE_DB)
     endif
     set csverb
-    " Use cscope until the language server attaches to the buffer.
-    augroup vimrc_calls
-        autocmd!
-        autocmd FileType c,cpp nmap <buffer> <leader>lc <C-_>c
-        autocmd FileType c,cpp nmap <buffer> <leader>lC <C-_>d
-    augroup END
     set cscopequickfix=s-,c-,d-,i-,t-,e-
     nnoremap <C-_>s :cs find s <C-R>=expand("<cword>")<CR><CR>
     nnoremap <C-_>g :cs find g <C-R>=expand("<cword>")<CR><CR>
@@ -56,16 +50,47 @@ if executable('update_tags')
     nnoremap <silent> <leader>U :call <SID>UpdateTags(0)<CR>
 endif
 
-" a.vim
-nnoremap <silent> <leader>a :A<CR>
-" Remove a.vim's insert mappings after lazy loading so Space is immediate.
-augroup vimrc_alternate
+" Decide at keypress time, including while clangd is starting or after it exits.
+" Never fall through to Vim's gr{char}, which would replace text.
+function! s:CppNavigation(action, fallback) abort
+    if exists('*lsp#get_server_status') && lsp#get_server_status('clangd') ==# 'running'
+        return "\<Plug>(lsp-" . a:action . ")"
+    endif
+    if a:fallback ==# 'tag'
+        return "\<C-]>"
+    endif
+    if has('cscope') && cscope_connection()
+        return "\<C-_>" . a:fallback
+    endif
+    return ":echo 'No clangd or cscope database. Run update_tags to build an index.'\<CR>"
+endfunction
+
+function! s:CppMappings() abort
+    nmap <buffer> <silent> <expr> gd <SID>CppNavigation('definition', 'tag')
+    nmap <buffer> <silent> <expr> gr <SID>CppNavigation('references', 's')
+    nmap <buffer> <silent> <expr> <leader>lc <SID>CppNavigation('call-hierarchy-incoming', 'c')
+    nmap <buffer> <silent> <expr> <leader>lC <SID>CppNavigation('call-hierarchy-outgoing', 'd')
+
+    nnoremap <buffer> <silent> <leader>a :A<CR>
+    nnoremap <buffer> <silent> <leader>ih :IHS<CR>
+    nnoremap <buffer> <silent> <leader>is :IHS<CR>:A<CR>
+    nnoremap <buffer> <silent> <leader>in :IHN<CR>
+    nnoremap <buffer> <silent> <leader>da :DoxAuthor<CR>
+    nnoremap <buffer> <silent> <leader>df :Dox<CR>
+    nnoremap <buffer> <silent> <leader>db :DoxBlock<CR>
+    nnoremap <buffer> <silent> <leader>dc O/** */<Left><Left>
+endfunction
+
+augroup vimrc_cpp
     autocmd!
+    " a.vim installs global mappings when the first C/C++ buffer opens.
     autocmd User a.vim silent! iunmap <leader>ih
     autocmd User a.vim silent! iunmap <leader>is
     autocmd User a.vim silent! iunmap <leader>ihn
+    autocmd User a.vim silent! nunmap <leader>ih
+    autocmd User a.vim silent! nunmap <leader>is
     autocmd User a.vim silent! nunmap <leader>ihn
-    autocmd User a.vim nnoremap <silent> <leader>in :IHN<CR>
+    autocmd FileType c,cpp call <SID>CppMappings()
 augroup END
 
 " OmniCppComplete
@@ -82,10 +107,6 @@ let OmniCpp_MayCompleteScope = 1
 " DoxygenToolkit
 let g:DoxygenToolkit_authorName = get(g:, 'DoxygenToolkit_authorName', 'pright')
 let g:DoxygenToolkit_briefTag_funcName="yes"
-nnoremap <silent> <leader>da :DoxAuthor<CR>
-nnoremap <silent> <leader>df :Dox<CR>
-nnoremap <silent> <leader>db :DoxBlock<CR>
-nnoremap <silent> <leader>dc O/** */<Left><Left>
 
 " Jedi
 let g:jedi#goto_assignments_command = '<leader>jg'
@@ -108,7 +129,7 @@ if executable('ruff')
     endfunction
     augroup vimrc_ruff
         autocmd!
-        autocmd FileType python nnoremap <buffer> <silent> <leader>8 :call <SID>RuffCheck()<CR>
+        autocmd FileType python nnoremap <buffer> <silent> <leader>ll :call <SID>RuffCheck()<CR>
     augroup END
 endif
 

@@ -125,13 +125,14 @@ if selected bin; then
         [[ -f $file && -x $file && $file != "$root/bin/git-pub" ]] || continue
         link "bin/${file##*/}" ".local/bin/${file##*/}"
     done
-    # Always retire our own obsolete link. Older layouts require --migrate.
-    for file in "$HOME/.local/bin/clean_mess" "$HOME/bin/"{clean_mess,update_tags,relink,svndiff,update_git}; do
+    # Retire only links owned by this checkout. Older layouts require --migrate.
+    for file in "$HOME/.local/bin/"{clean_mess,update_clangd} \
+                "$HOME/bin/"{clean_mess,update_tags,relink,svndiff,update_git}; do
         [[ -L $file ]] || continue
         name=${file##*/}
         target=$(readlink -m "$file")
-        if [[ $file == "$HOME/.local/bin/clean_mess" && $target == "$root/bin/clean_mess" ]] ||
-            { $migrate && [[ $target == "$root/utils/bin/$name" || $target == "$HOME/config/utils/bin/$name" ]]; }; then
+        if [[ $file == "$HOME/.local/bin/$name" && $target == "$root/bin/$name" ]] ||
+            { $migrate && [[ $name != update_clangd && ( $target == "$root/utils/bin/$name" || $target == "$HOME/config/utils/bin/$name" ) ]]; }; then
             retired+=("$file")
             if [[ $mode != list ]]; then echo "Obsolete link: $file"; fi
         fi

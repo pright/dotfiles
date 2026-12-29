@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Find or prepare compile_commands.json from the project root.
+Default mode may run project scripts or make -Bn. Use --check for read-only inspection."""
+import argparse
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path.cwd()
+NAME = 'compile_commands.json'
+DATABASE = ROOT / NAME
+KERNEL = ROOT / 'scripts/clang-tools/gen_compile_commands.py'
+FLAGS = ROOT / 'compile_flags.txt'
+MAKEFILES = ('GNUmakefile', 'makefile', 'Makefile')
+COMPILER = re.compile(r'(?:[\w.+-]+-)?(?:cc|c\+\+|gcc|g\+\+|clang|clang\+\+)(?:-\d+(?:\.\d+)*)?')
+SOURCES = {'.c', '.cc', '.cp', '.cpp', '.cxx', '.c++', '.m', '.mm'}
+SKIP_VALUE = {'-o', '-MF', '-MT', '-MQ', '-MJ', '-L', '-l', '-Xlinker'}
+KEEP_VALUE = {'-I', '-D', '-U', '-include', '-imacros', '-isystem', '-iquote', '-idirafter',
+              '-isysroot', '--sysroot', '-target', '--target', '-B', '-Xclang', '-std'}
+BEAR_HINT = 'For complex builds use Bear explicitly, e.g. update_compdb -- make -j2.'
+
+
+def valid_entry(entry):
+    if not isinstance(entry, dict):
+        return False
+    for key in ('directory', 'file'):
+        if not isinstance(entry.get(key), str) or not entry[key].strip():
+            return False
+    if 'arguments' in entry:
+        argv = entry['arguments']
+        return (isinstance(argv, list) and bool(argv) and all(isinstance(s, str) for s in argv)
+                and bool(argv[0].strip()))
+    return isinstance(entry.get('command'), str) and bool(entry['command'].strip())
+
+
+def validate(path):
+    """Check the compilation database format without executing any commands."""
+    with path.open(encoding='utf-8') as stream:
+        entries = json.load(stream)
+    if not isinstance(entries, list) or not entries:
+        sys.exit(f'{path} must contain a nonempty JSON array of compile commands.')
+    for number, entry in enumerate(entries, 1):
+        if not valid_entry(entry):
+            sys.exit(f'Invalid entry {number} in {path}. Check directory, file and command/arguments.')
+    return len(entries)
+
+
+def compile_entries(line, build):
+    """Handle direct compiler recipes. Do not evaluate shell syntax or guess working directories."""
+    args = shlex.split(line, comments=True)
+    if not args:
+        return
+    if re.search(r'[;&|`<>$*?]', line):
+        raise ValueError('shell expansion or compound command')
+    if Path(args[0]).name in ('echo', 'printf', 'mkdir', 'ar', 'ranlib', 'rm'):
+        return
+    if Path(args[0]).name in ('ccache', 'sccache', 'distcc'):
+        args = args[1:]
+    if not args or not COMPILER.fullmatch(Path(args[0]).name):
+        raise ValueError('expected a direct GCC or Clang invocation')
+
+    # A single compile-and-link command may contain multiple translation units.
+    flags, sources = [args[0]], []
+    language = None
+    rest = iter(args[1:])
+    for arg in rest:
+        if arg.startswith('@'):
+            raise ValueError('compiler response file')
+        if arg.startswith('-x'):
+            # -x applies to subsequent inputs only, until changed or reset with -x none.
+            language = arg[2:] or next(rest, None)
+            if not language:
+                raise ValueError('missing argument for -x')
+            if language == 'none':
+                language = None
+        elif arg in SKIP_VALUE or arg in KEEP_VALUE:
+            value = next(rest, None)
+            if value is None:
+                raise ValueError(f'missing argument for {arg}')
+            if arg in KEEP_VALUE:
+                flags.extend([arg, value])
+        elif arg in ('-E', '-M', '-MM', '-S'):
+            return
+        elif (arg in ('-c', '-MD', '-MMD', '-MP', '-MG', '-shared', '-static', '-pie')
+              or arg.startswith(('-o', '-MF', '-MT', '-MQ', '-MJ', '-L', '-l', '-Wl,'))):
+            continue
+        elif arg.startswith('-'):
+            flags.append(arg)
+        elif Path(arg).suffix.lower() in SOURCES:
+            if not (build / arg).is_file():
+                raise ValueError(f'missing or generated source {arg}')
+            sources.append((arg, language))
+        elif not arg.endswith(('.o', '.lo', '.obj', '.a', '.so')):
+            raise ValueError(f'unsupported input {arg}')
+    for source, language in sources:
+        mode = ['-x', language] if language else []
+        yield {'directory': str(build), 'file': source, 'arguments': [*flags, *mode, '-c', source]}
+
+
+def make_database(build, output):
+    # -B includes up-to-date targets. GNU Make can still expand $(shell ...) and run
+    # recursive recipes with -n, so this path is never used by --check.
+    if not shutil.which('make'):
+        sys.exit('Makefile found but make is not installed.')
+    plan = subprocess.run(['make', '-Bn', '--no-print-directory'], cwd=build,
+                          stdout=subprocess.PIPE, text=True, check=False)
+    if plan.returncode:
+        sys.exit(f'Make dry run failed. {BEAR_HINT}')
+    entries = []
+    for number, line in enumerate(plan.stdout.replace('\\\n', ' ').splitlines(), 1):
+        try:
+            entries.extend(compile_entries(line, build))
+        except ValueError as error:
+            sys.exit(f'Cannot parse make output line {number} ({error}). {BEAR_HINT}')
+    if not entries:
+        sys.exit(f'No C/C++ compilation found in make output. {BEAR_HINT}')
+    output.write_text(json.dumps(entries, indent=2) + '\n', encoding='utf-8')
+
+
+def capture(build, command):
+    """Publish only validated output, without replacing a file or symlink."""
+    with tempfile.TemporaryDirectory(dir=build, prefix='.update_compdb-') as tmp:
+        output = Path(tmp) / NAME
+        if command:
+            if not shutil.which('bear'):
+                sys.exit('Bear is not installed. No build was started.')
+            subprocess.run(['bear', '--output', str(output), '--', *command], check=True)
+        elif KERNEL.is_file():
+            subprocess.run([sys.executable, str(KERNEL), '-d', str(build), '-o', str(output)], check=True)
+        else:
+            make_database(build, output)
+        count = validate(output)
+        os.link(output, build / NAME)
+        return count
+
+
+def check_flags():
+    if not FLAGS.read_text(encoding='utf-8').strip():
+        sys.exit(f'{FLAGS} is empty.')
+    print(f'Found {FLAGS} for parsing only. No project-wide compilation database.')
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog='To run a real build with Bear, pass the command after -- (e.g. update_compdb -- make -j2).')
+    parser.add_argument('--check', action='store_true', help='inspect only, without writing or building')
+    parser.add_argument('--build-dir', type=Path, help='existing build directory, e.g. out/debug')
+    options = sys.argv[1:]
+    command = []
+    if '--' in options:
+        sep = options.index('--')
+        options, command = options[:sep], options[sep + 1:]
+        if not command:
+            parser.error('provide a build command after --')
+    args = parser.parse_args(options)
+    if args.check and command:
+        parser.error('--check cannot run a build command')
+
+    if args.build_dir:
+        build = args.build_dir.resolve(strict=True)
+        if not build.is_dir():
+            parser.error(f'not a directory: {build}')
+    elif os.path.lexists(DATABASE):
+        build = ROOT
+    elif os.path.lexists(ROOT / 'build' / NAME) or (
+            not command and (ROOT / 'build/CMakeCache.txt').is_file()):
+        build = ROOT / 'build'
+    else:
+        build = ROOT
+    db = build / NAME
+    if os.path.lexists(DATABASE):
+        if db != DATABASE and (not db.exists() or not DATABASE.samefile(db)):
+            sys.exit(f'{DATABASE} already exists and points elsewhere. Left unchanged.')
+        db = DATABASE
+    if os.path.lexists(db):
+        count = validate(db)
+        if command:
+            sys.exit(f'{db} already exists. Refusing to replace it or start a build.')
+    elif args.check:
+        if not args.build_dir and FLAGS.is_file():
+            return check_flags()
+        sys.exit(f'No {db}. Use --build-dir for a separate build directory.')
+    elif command:
+        count = capture(build, command)
+    elif KERNEL.is_file():
+        if not any(build.rglob('.*.o.cmd')):
+            sys.exit('No kernel .o.cmd files found. Specify the existing O= directory with --build-dir.')
+        count = capture(build, [])
+    elif (build / 'CMakeCache.txt').is_file() and (ROOT / 'CMakeLists.txt').is_file():
+        subprocess.run(['cmake', '-S', str(ROOT), '-B', str(build),
+                        '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON'], check=True)
+        count = validate(db)
+    elif any((build / name).is_file() for name in MAKEFILES):
+        count = capture(build, [])
+    elif not args.build_dir and FLAGS.is_file():
+        return check_flags()
+    else:
+        sys.exit('No compilation database or configured build found. Specify --build-dir, '
+                 'configure CMake, or use update_compdb -- <build command> with Bear. '
+                 'For standalone sources, consider compile_flags.txt.')
+
+    print(f'{db}: {count} compile commands')
+    if db != DATABASE:
+        if args.check:
+            if not (ROOT / 'build' / NAME).exists() or not db.samefile(ROOT / 'build' / NAME):
+                sys.exit(f'No root link. Run update_compdb --build-dir "{build}" to create one.')
+        else:
+            DATABASE.symlink_to(os.path.relpath(db, ROOT))
+            print(f'Linked {DATABASE} -> {db}')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))

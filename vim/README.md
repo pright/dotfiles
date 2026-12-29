@@ -24,7 +24,7 @@
 ```vim
 let g:enable_lsp = 1
 let g:clangd_threads = 2
-let g:clangd_background_index = 0
+let g:clangd_background_index = 1
 " let g:DoxygenToolkit_authorName = 'Your Name'
 " let $DOTFILES_FOLLOW_SYMLINKS = '0'
 " let g:clangd_path = '/opt/llvm/bin/clangd'
@@ -33,35 +33,38 @@ let g:clangd_background_index = 0
 
 - C/C++ 优先使用指定的可执行文件，其次自动查找 PATH 中的 clangd 和版本号最高的 clangd-N。指定了无效路径、缺少 vim-lsp 或 Vim 异步功能、找不到 clangd，或设置 `g:enable_lsp = 0` 时，启动会选择 OmniCppComplete 和 echofunc。两套插件都由 vim-plug 管理。
 - 使用 clangd 时，插入模式按 `Ctrl-X Ctrl-O` 请求异步补全。退出插入模式后显示错误标记。没有自动格式化或自动修改文件的保存钩子。
-- 大工程默认关闭后台全项目索引，跨文件跳转和引用可能不全。需要更完整的结果时设置 `g:clangd_background_index = 1` 并重启 Vim。
-- Python 补全需要支持 Python 3 的 Vim。安装 Ruff 并使其在 PATH 中可用后，`Space 8` 会检查当前缓冲区的内容，包括未保存的修改。
+- 默认开启后台索引。对于大型工程，可按下文说明关闭。
+- Python 补全需要支持 Python 3 的 Vim。安装 Ruff 并使其在 PATH 中可用后，`Space ll` 会检查当前缓冲区的内容，包括未保存的修改。
 - 中文文档使用 vimcdoc。SnipMate 先加载上游片段，再加载本仓库的个人覆盖项，包括 C 头文件保护和独立一行的大括号。
 - 备份、交换、撤销文件分别放入 `~/.vim/backup/`、`~/.vim/swap/`、`~/.vim/undo/`。持久撤销会保留编辑历史。大于 5 MiB 的文件只对每行前 300 列做语法高亮。
 
 ## C/C++ 工程
 
-### 生成编译数据库
+### 准备编译数据库
 
-在 CMake 工程根目录使用实际构建参数配置，例如使用 Makefiles 或 Ninja 生成器时运行以下命令。
+在 dotfiles 根目录运行 `./install bin` 安装 `update_compdb`，随后在**源码根目录**运行它。脚本需要 Python 3。首次检查陌生项目时先用 `--check`，普通模式可能读取 Makefile、运行 CMake 配置或内核脚本。
 
 ```sh
-cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+update_compdb --check           # 只读检查数据库格式和常规查找路径
+update_compdb                   # 复用已有数据库，缺少时尝试生成
+update_compdb --build-dir out   # 指定已有的构建目录，包括内核 O= 目录
 ```
 
-已有工程应选用原构建目录与工具链。普通 Makefile 工程可在安装 Bear 后用 `bear -- make -j4` 记录一次实际编译。用最新的 `compile_commands.json` 提供宏定义、目标平台和头文件搜索路径。如果数据库位于其他目录，可以在工程的 `.clangd` 里指定位置。
+默认查找根目录和 `build/` 下的 `compile_commands.json`。若数据库在构建目录，普通模式会在源码根目录创建相对软链接。已有的数据库或链接不会被覆盖。遇到无效文件或路径冲突会停止。检查通过只说明数据库格式及位置符合预期，编译参数是否最新、是否覆盖目标文件仍需核对。若项目用 `.clangd` 指定了其他路径，以实际的 `clangd --check` 日志为准。
 
-```yaml
-CompileFlags:
-  CompilationDatabase: build
-```
+- **CMake** 复用已有 `CMakeCache.txt`，缺少数据库时重新配置并开启导出，不调用构建目标。新工程先按实际工具链配置，例如 `cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`。
+- **Linux 内核** 读取已有的 `.o.cmd`，调用项目的 `scripts/clang-tools/gen_compile_commands.py`。在单独的输出目录构建时请传入相同的 `--build-dir`。只编译过部分模块时，数据库也只覆盖相应部分。
+- **普通 Makefile** 在工程根目录或 `--build-dir` 指定的目录运行 `make -Bn`，从默认目标的编译命令生成数据库，包含已是最新的目标。支持直接调用 GCC、Clang 及常见的交叉编译器，一条命令中的多个源文件会分别记录。不需要 Bear。只在可信工程使用，GNU Make 预演时仍可能执行 `$(shell ...)`、递归 make 或以 `+` 开头的命令。
+- **复杂构建** 递归工程、构建脚本、响应文件等可能无法可靠解析。解析失败时不会发布部分数据库。需要实际编译时用 `update_compdb -- make -j2` 或 `update_compdb -- ./build.sh`。只有显式传入命令才会通过 Bear 在当前目录启动构建，记录这次实际发生的编译。缺少 Bear、已有数据库或传入 `--check` 时不会启动该命令。
+- **只有源码** 可在工程根目录手写 `compile_flags.txt`，每行一个参数，例如 `-Iinclude` 和 `-DMY_FEATURE=1`。工具会识别已有的非空参数文件，避免猜测编译选项。它无法列出整个工程的编译单元，跨文件定义和引用仍可能不全。
 
-对于只读源码工程，可在 `.clangd` 中使用 `CompileFlags.Add` 补充 `-I`、`-D` 等参数。配置只允许 clangd 查询 `/usr/bin/` 下的 cc、c++、gcc 和 g++。交叉编译需要另行检查编译数据库和可信的编译器路径。
+编译参数或构建范围变更后，请通过原构建系统更新数据库。脚本会复用已存在的有效数据库。对于只读工程，也可在项目配置中用 `CompileFlags.CompilationDatabase` 指向实际位置。clangd 默认只允许查询 `/usr/bin/` 下的 cc、c++、gcc 和 g++。交叉编译需要核对工具链和可信的编译器路径。
 
 ### Linux 内核和大型工程
 
-共享服务器建议先用默认的两个工作线程，关闭后台全项目索引。clangd 仍会解析打开的文件及其头文件，首次打开和修改公共头文件后可能较慢。依赖未打开源文件的引用查询可以交给 cscope。需要跨工程语义引用时再开启后台索引，首次建立索引会增加 CPU、内存和磁盘开销。
+默认开启 clangd 后台索引，使用两个工作线程。首次索引可能增加 CPU、内存和磁盘占用。打开实现文件前就想用 `gd` 跳转到跨文件定义，需要数据库包含对应实现，并等待首次索引完成。索引尚未完成时可能先跳到头文件声明，稍后再试。
 
-内核构建完成后，在支持该目标的内核版本中可用 `make compile_commands.json`，沿用实际构建的 `O=`、架构等参数。也可用内核自带的 `scripts/clang-tools/gen_compile_commands.py` 从构建目录的 `.cmd` 文件生成数据库。只构建了部分模块时，数据库只会覆盖相应的编译单元。先用下方的 `--check` 检查对应源码，按工程处理不兼容的编译选项。
+共享服务器资源紧张时，可在 `~/.vimrc.local` 写入 `let g:clangd_background_index = 0` 并重启 Vim。此时依赖未打开文件的查询可能不完整，可用 `Ctrl-]` 查定义，或通过 cscope 查询引用和调用关系。
 
 ### 排查问题
 
@@ -70,7 +73,7 @@ CompileFlags:
 3. 找不到标准头文件时，使用实际的 clangd 命令测试编译参数。以下路径按工程调整。
 
 ```sh
-clangd --check=src/main.cpp --compile-commands-dir=build \
+clangd --check=src/main.cpp \
   --query-driver=/usr/bin/c++,/usr/bin/cc,/usr/bin/g++,/usr/bin/gcc
 ```
 
@@ -89,47 +92,89 @@ DOTFILES_FOLLOW_SYMLINKS=0 vim main.c  # 本次 Vim 的索引、项目搜索和�
 
 要在所有 Vim 会话中关闭，可在 `~/.vimrc.local` 设置 `let $DOTFILES_FOLLOW_SYMLINKS = '0'`。要同时影响终端里的 `update_tags` 和 fzf 默认命令，在加载 shell 配置前设置 `export DOTFILES_FOLLOW_SYMLINKS=0`。仍可用 `update_tags --follow` 单次开启。直接运行 `rg` 和 `ag` 的行为不变。
 
-## 常用快捷键
+## 快捷键速查
 
-Leader 是空格。表中快捷键默认在普通模式使用。按 `Space Tab` 可以搜索当前映射。
+Leader 是空格。默认在普通模式下按，`Space Tab` 可查当前映射。方括号成对使用，`[` 往前，`]` 往后。
+
+### 文件和搜索
 
 | 按键 | 功能 |
 | --- | --- |
-| `Space f` / `Space b` / `Space r` | 文件、缓冲区、历史文件 |
-| `Space :` | 命令历史，原来的 `Space c` 前缀留给 NERDCommenter |
-| `Space g` / `Space G` | 项目搜索和动态搜索，见下文 |
-| `Space t` / `Space T` | 当前文件符号、项目符号 |
-| `F5` / `Space lt` | 将光标下的单词、TODO 等标记的匹配项放入 quickfix |
-| `Space n` / `Space p` / `Space q` | 下一个、上一个、切换 quickfix 窗口 |
-| `F3` / `F4` / `F6` | NERDTree、Tagbar、YankRing |
-| `Ctrl-N` | 多光标选择下一个匹配项 |
-| `Space mtm` | 切换表格模式，表格操作前缀改为 `Space mt` |
+| `Space f` / `Space b` / `Space r` | 查找文件、缓冲区、最近文件 |
+| `Space :` | 搜索命令历史 |
+| `Space /` | 用 fzf 在当前缓冲区内按行搜索，包含未保存的修改 |
+| `Space g` / `Space G` | 搜索项目、实时搜索项目，具体行为取决于搜索工具 |
+| `Space w` 或 `F5` | 在项目中搜索光标下的单词，在 quickfix 和源码中高亮。用 `n` / `N` 继续查找，`:noh` 暂时清除高亮 |
+| `Space lt` | 在项目里查找 TODO、FIXME、XXX |
+| `Space t` / `Space T` | 查找当前文件、整个项目的符号 |
+| `Space u` / `Space U` | 异步、同步更新 tags 和 cscope 索引 |
+| `F3` / `F4` / `F6` | 文件树、符号列表、粘贴历史 |
+| `Ctrl-T` / `Ctrl-X` / `Ctrl-V` | 在 fzf 列表中用新标签页、水平分屏、垂直分屏打开文件 |
+
+### 结果跳转和编辑
+
+| 按键 | 功能 |
+| --- | --- |
+| `[q` / `]q` | quickfix 上一项、下一项，也可用 `Space p` / `Space n` |
+| `Space q` | 切换 quickfix 窗口 |
+| `[d` / `]d` | clangd 上一条、下一条诊断 |
+| `[c` / `]c` | 上一处、下一处版本库改动 |
+| `[y` / `]y` | 用 `p` 或 `P` 粘贴后，换成上一条、下一条 YankRing 记录 |
+| `Space k` / `Space K` | 切换光标下单词或选区的高亮、清除全部单词高亮 |
+| `[k` / `]k` | 光标在高亮词上时，跳到该词的上一处、下一处 |
+| `n` / `N` | 沿上次搜索方向、反方向继续搜索，不受单词高亮影响 |
+| `Ctrl-N` | 多光标选中下一个匹配项 |
+| `Space Space` | EasyMotion 跳转前缀 |
+| `Space c Space` / `Space cc` / `Space cu` | 切换注释、添加注释、取消注释 |
+| `Q` / 选区内 `Enter` | 按 `gq` 重排文本、启动 EasyAlign 对齐 |
+| `Space mtm` / `Space mtt` | 切换表格模式、转换为表格 |
+
+### 代码导航
+
+| 按键 | 功能 |
+| --- | --- |
+| `gd` / `gr` | 定义、引用。C/C++ 优先用 clangd，Python 用 Jedi |
+| `K` / `Space lr` | 查看文档、重命名。需要 clangd 或 Jedi |
+| `Ctrl-O` / `Ctrl-I` | 在跳转历史中后退、前进 |
+| `Ctrl-]` / `Ctrl-T` | 直接通过 cscope 或 tags 跳转、沿标签栈返回 |
+| `Space jg` / `Space js` | Python 跳转到赋值处、类型存根 |
+| `Space ll` | Python 用 Ruff 检查当前缓冲区，原 `Space 8` |
+
+以下按键用于 C/C++ 文件。
+
+| 按键 | 功能 |
+| --- | --- |
+| `Space lc` / `Space lC` | 谁调用当前函数、当前函数调用谁 |
+| `gD` / `Space ld` / `Space li` | 声明、预览定义、实现，需要 clangd |
+| `Space la` / `Space lf` / `Space ls` | 代码操作、格式化、服务状态，需要 LSP |
 | `Space a` | 切换头文件和源文件 |
-| `Space ih` / `Space is` / `Space in` | 分屏打开光标下的头文件、对应实现、下一个同名文件。已取消插入模式映射 |
-| `Ctrl-]` / `Ctrl-O` / `Ctrl-I` | 标签跳转、后退、前进 |
-| `Ctrl-_` 后接 `s g c t e f i d` 之一 | cscope 查询 |
-| `Space u` / `Space U` | 异步、同步调用 update_tags |
-| `gd` / `gr` / `Space lr` | 跳到定义、查找引用、重命名。C/C++ 使用 clangd，Python 使用 Jedi |
-| `Space jg` / `Space js` | Jedi 跳转到赋值处、类型存根 |
-| `Space vp` / `Space vl` / `Space vs` | Vimux 输入命令、重跑、发送段落或选区 |
-| `Space vm` / `Space vc` / `Space va` | make、make clean、输入 make 参数 |
+| `Space ih` / `Space is` / `Space in` | 分屏打开光标下的头文件、对应实现、下一个同名文件 |
+| `Space da` / `Space df` / `Space db` / `Space dc` | Doxygen 作者信息、函数注释、注释块、行内注释模板 |
 
-### C/C++ 调用查询和 LSP
+clangd 尚未运行时，`gd` 使用 `Ctrl-]`，`gr` 使用 cscope 符号查询，结果可能包含定义。`Space lc` 和 `Space lC` 也会使用 cscope。只有 tags 时仍可用 `gd`。需要建立索引时在工程根目录按 `Space u`。
 
-将光标放到函数名上，按 `Space lc` 查看谁调用它，按 `Space lC` 查看它调用谁。结果进入 quickfix，可用 `Space n`、`Space p` 逐项查看。clangd 连接后使用 LSP，否则使用 cscope，需要先建索引。CCTree 已移除，`F10` 留空。
+clangd 遗漏跨文件调用时，可直接按 `Ctrl-_` 后接 `c` 或 `d` 查询 cscope。其他查询用 `s` 查符号、`g` 查定义、`t` 查文本、`e` 查正则、`f` 查文件、`i` 查包含当前文件的位置。
 
-默认关闭 clangd 后台索引，跨文件调用可能查不全。用 `Ctrl-_` 后接 `c` 或 `d` 可以直接查询 cscope，方向与上面两键一致。
-
-以下快捷键仅在启用 LSP 的 C/C++ 缓冲区中生效。
+### 插入模式
 
 | 按键 | 功能 |
 | --- | --- |
-| `gD` | 跳转到声明 |
-| `K` / `Space ld` / `Space li` | 悬浮文档、预览定义、跳转实现 |
-| `Space la` / `Space lf` | 代码操作、格式化 |
-| `[d` / `]d` / `Space ls` | 上一个诊断、下一个诊断、服务状态 |
+| `Tab` / `Shift-Tab` | SnipMate 展开片段或跳到下一个、上一个占位符 |
+| `Ctrl-X Ctrl-O` | 语言补全 |
+| `Ctrl-X Ctrl-J` | 用 fzf 补全项目文件路径，需要 rg 或 ag |
+| `Ctrl-X Ctrl-F` / `Ctrl-X Ctrl-P` | Vim 原生文件名、当前缓冲区关键词补全 |
+| `Ctrl-X Ctrl-L` / `Ctrl-X Ctrl-K` | Vim 原生整行、字典补全，后者需要配置 dictionary |
 
-### 项目搜索和批量替换
+### Vimux
+
+| 按键 | 功能 |
+| --- | --- |
+| `Space vp` / `Space vl` / `Space vs` | 输入命令、重跑、发送段落或选区 |
+| `Space vm` / `Space vc` / `Space va` | make、make clean、输入 make 参数 |
+| `Space vi` / `Space vz` | 查看输出、缩放运行窗格 |
+| `Space vx` / `Space vq` | 中断命令、关闭运行窗格 |
+
+## 项目搜索和批量替换
 
 搜索从 Vim 当前目录开始。优先使用 rg 的 `:Rg` 和 `:RG`，其次使用 ag 的 `:Ag` 和全屏 `:Ag!`。只有 GNU grep 时，两个键都会预填 `:ProjectSearch`。默认通过 `RIPGREP_CONFIG_PATH` 让 rg 和 ag 共用 `~/.agignore`，项目可用 `.ignore` 补充规则。
 
