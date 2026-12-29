@@ -1,24 +1,30 @@
 " Project search from Vim's current working directory.
 let s:rg_config = expand('~/.config/dotfiles/rg.conf')
+let s:follow = $DOTFILES_FOLLOW_SYMLINKS ==# '0' ? '' : ' --follow'
 if executable('rg')
     if !exists('$RIPGREP_CONFIG_PATH') && filereadable(s:rg_config)
         let $RIPGREP_CONFIG_PATH = s:rg_config
     endif
-    let &grepprg = 'rg --vimgrep --smart-case --'
+    let &grepprg = 'rg' . s:follow . ' --vimgrep --smart-case --'
     let &grepformat = '%f:%l:%c:%m'
-    let $FZF_DEFAULT_COMMAND = 'rg --files'
+    let $FZF_DEFAULT_COMMAND = 'rg' . s:follow . ' --files'
+    " fzf.vim keeps pre-defined commands. Use the same options from :Rg and Space g.
+    let s:rg = 'rg' . s:follow . ' --column --line-number --no-heading --color=always --smart-case -- '
+    command! -bang -nargs=* Rg call fzf#vim#grep(s:rg . fzf#shellescape(<q-args>), fzf#vim#with_preview(), <bang>0)
+    command! -bang -nargs=* RG call fzf#vim#grep2(s:rg, <q-args>, fzf#vim#with_preview(), <bang>0)
     nnoremap <silent> <leader>g :Rg<CR>
     nnoremap <silent> <leader>G :RG<CR>
-    inoremap <expr> <C-X><C-J> fzf#vim#complete#path('rg --files')
+    inoremap <expr> <C-X><C-J> fzf#vim#complete#path($FZF_DEFAULT_COMMAND)
 elseif executable('ag')
-    let &grepprg = 'ag --vimgrep --smart-case --'
+    let &grepprg = 'ag' . s:follow . ' --vimgrep --smart-case --'
     let &grepformat = '%f:%l:%c:%m'
-    let $FZF_DEFAULT_COMMAND = 'ag -g ""'
+    let $FZF_DEFAULT_COMMAND = 'ag' . s:follow . ' -g .'
+    command! -bang -nargs=* Ag call fzf#vim#ag(<q-args>, s:follow, fzf#vim#with_preview(), <bang>0)
     nnoremap <silent> <leader>g :Ag<CR>
     nnoremap <silent> <leader>G :Ag!<CR>
-    imap <C-X><C-J> <plug>(fzf-complete-file-ag)
+    inoremap <expr> <C-X><C-J> fzf#vim#complete#path($FZF_DEFAULT_COMMAND)
 else
-    let &grepprg = 'grep -rInHE --exclude-dir=.git'
+    let &grepprg = 'grep ' . (empty(s:follow) ? '-r' : '-R') . ' -InHE --devices=skip --exclude-dir=.git'
     if filereadable(expand('~/.agignore'))
         let &grepprg .= ' --exclude-from=' . shellescape(expand('~/.agignore'))
     else
@@ -30,13 +36,43 @@ else
     nnoremap <leader>G :ProjectSearch<Space>
 endif
 
+" Keep link warnings out of quickfix without hiding unrelated scan errors.
+function! s:LinkWarning(line) abort
+    let l:msg = substitute(a:line, '^\%(rg\|grep\): ', '', '')
+    for l:pattern in [
+                \ '^File system loop found: \zs.\+\ze points to an ancestor ',
+                \ '^.\+\ze: .* (os error \%(2\|20\|40\))$',
+                \ '^.\+\ze: \%(warning: recursive directory loop\|No such file or directory\|Not a directory\|Too many levels of symbolic links\)$',
+                \ '^ERR: Recursive directory loop: \zs.\+$',
+                \ '^ERR: Skipping \zs.\+\ze: Error fstat()ing file\.$']
+        if getftype(matchstr(l:msg, l:pattern)) ==# 'link'
+            return 1
+        endif
+    endfor
+    return 0
+endfunction
+
 function! s:ProjectSearch(pattern) abort
     if empty(a:pattern)
         return
     endif
-    let l:lines = systemlist(&grepprg . ' ' . shellescape(a:pattern) . ' .')
-    if v:shell_error > 1
-        echoerr join(l:lines, "\n")
+    let l:errfile = tempname()
+    try
+        let l:cmd = 'LC_MESSAGES=C ' . &grepprg . ' ' . shellescape(a:pattern) . ' .'
+        let l:lines = systemlist('(' . l:cmd . ') 2>' . shellescape(l:errfile))
+        let l:status = v:shell_error
+        let l:errors = readfile(l:errfile)
+    finally
+        call delete(l:errfile)
+    endtry
+    if !empty(l:errors)
+        if l:status > 2 || empty(s:follow) || !empty(filter(copy(l:errors), '!s:LinkWarning(v:val)'))
+            echoerr join(l:errors, "\n")
+            return
+        endif
+        echomsg printf('Skipped %d symlink(s).', len(l:errors))
+    elseif l:status > 1
+        echoerr 'Search failed with status ' . l:status
         return
     endif
     call setqflist([], ' ', {'title': a:pattern, 'lines': l:lines, 'efm': &grepformat})

@@ -4,9 +4,16 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-unset TMUX TMUX_PANE RIPGREP_CONFIG_PATH FZF_DEFAULT_COMMAND FZF_CTRL_T_COMMAND
+unset DOTFILES_FOLLOW_SYMLINKS TMUX TMUX_PANE RIPGREP_CONFIG_PATH FZF_DEFAULT_COMMAND FZF_CTRL_T_COMMAND
+# Expose the user's indexing tools without inheriting their configuration or scripts.
+mkdir "$work/tools"
+PATH="$HOME/.local/bin:$PATH"
+for tool in rg ctags cscope tmux; do
+    path=$(type -P "$tool") || { echo "Missing $tool" >&2; exit 1; }
+    ln -s "$path" "$work/tools/$tool"
+done
 export HOME="$work/home" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config"
-export PATH=/usr/bin:/bin
+export PATH="$work/tools:/usr/bin:/bin"
 mkdir -p "$HOME/config/vimrc" "$HOME/bin" "$HOME/work/repo"
 cd "$work"
 install_config() { "$root/install" --no-plugins "$@" >/dev/null; }
@@ -81,14 +88,20 @@ git -C "$HOME/work/repo" init -q
 . "$HOME/.config/dotfiles/bashrc"
 before=$PATH
 . "$HOME/.config/dotfiles/bashrc"
-[[ $PATH == "$before" && $FZF_DEFAULT_COMMAND == 'rg --files' ]]
+[[ $PATH == "$before" && $FZF_DEFAULT_COMMAND == 'rg --follow --files' ]]
+(
+    unset FZF_DEFAULT_COMMAND FZF_CTRL_T_COMMAND
+    DOTFILES_FOLLOW_SYMLINKS=0
+    . "$HOME/.config/dotfiles/env.sh"
+    [[ $FZF_CTRL_T_COMMAND == 'rg --files' ]]
+)
 [[ $(command -v update_tags) == "$HOME/.local/bin/update_tags" ]]
 
 # Package-managed rg and unrelated binaries must survive --upgrade.
 mkdir -p "$HOME/.local/bin"
-ln -s /usr/bin/rg "$HOME/.local/bin/rg"
+ln -s "$work/tools/rg" "$HOME/.local/bin/rg"
 install_config rg --upgrade
-[[ $(readlink "$HOME/.local/bin/rg") == /usr/bin/rg ]]
+[[ $(readlink "$HOME/.local/bin/rg") == "$work/tools/rg" ]]
 install_config rg --check
 mkdir -p project/'skip this' project/__pycache__
 cd project
@@ -101,11 +114,35 @@ echo 'int spaced(void) {return 0;}' > 'file one.c'
 touch tags cscope.in.out __pycache__/cached.py generated.c ignored.c 'skip this/test.c' test.map
 rg --files | sort > "$work/list"
 printf '%s\n' 'file one.c' main.c 'skip this/test.c' | diff -u - "$work/list"
-update_tags
+mkdir ../sdk
+echo 'int sdk_marker(void) {return 0;}' > ../sdk/external.c
+ln -s ../sdk linked
+ln -s ../sdk/external.c alias.c
+ln -s . loop
+ln -s nowhere 'broken link.c'
+update_tags --no-follow
 [[ $(wc -l < ctags.files) == 2 ]]
+DOTFILES_FOLLOW_SYMLINKS=0 update_tags
+[[ $(wc -l < ctags.files) == 2 ]]
+DOTFILES_FOLLOW_SYMLINKS=0 update_tags --follow
+[[ $(wc -l < ctags.files) == 3 ]]
+update_tags
+[[ $(wc -l < ctags.files) == 3 ]]
+grep -q '^sdk_marker' tags
+cscope -dL -1sdk_marker | grep -q 'external.c sdk_marker'
 grep -q '^spaced' tags
 cscope -dL -1marker | grep -q 'main.c marker'
 sha256sum tags cscope.out cscope.files ctags.files > "$work/sums"
+mkdir "$work/stub"
+cat > "$work/stub/rg" <<'EOF'
+#!/bin/sh
+printf 'main.c\0'
+echo 'rg: ./linked: Permission denied (os error 13)' >&2
+exit 2
+EOF
+chmod +x "$work/stub/rg"
+if PATH="$work/stub:$PATH" update_tags 2>/dev/null; then exit 1; fi
+sha256sum -c "$work/sums" >/dev/null
 ln -s /bin/false "$HOME/.local/bin/cscope"
 echo 'int changed;' > main.c
 if update_tags 2>/dev/null; then exit 1; fi

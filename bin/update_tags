@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Rebuild project indexes without replacing working ones on command failure."""
 import argparse
+import errno
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -15,38 +17,90 @@ CTAGS_OUTPUTS = ['ctags.files', 'tags']
 CSCOPE_OUTPUTS = ['cscope.files', 'cscope.in.out', 'cscope.po.out', 'cscope.out']
 
 
-def candidates():
+def link_warning(message):
+    """Only tolerate diagnostics that identify an actual symlink."""
+    for pattern in (r'(?:rg: )?File system loop found: (.+) points to an ancestor .*',
+                    r'(?:rg: )?(.+): .*\(os error (?:2|20|40)\)',
+                    r'ERR: Recursive directory loop: (.+)'):
+        match = re.fullmatch(pattern, message)
+        if match:
+            return Path(match[1]).is_symlink()
+    return False
+
+
+def walk_error(error):
+    raise error
+
+
+def candidates(follow, skip):
     if shutil.which('rg'):
         cmd = ['rg', '--no-config', '--files', '-0']
+        if follow:
+            cmd.append('--follow')
         if IGNORE.is_file():
             cmd += ['--ignore-file', str(IGNORE)]
     elif shutil.which('ag'):
-        cmd = ['ag', '-0', '-g', '.']
+        cmd = ['ag', '-0'] + (['--follow'] if follow else []) + ['-g', '.']
     else:
-        for root, dirs, files in os.walk('.'):
-            dirs[:] = [d for d in dirs if not d.startswith('.') and d != '__pycache__']
+        visited = set()
+        for root, dirs, files in os.walk('.', followlinks=follow, onerror=walk_error):
+            if follow:
+                # os.walk does not detect loops when following symlinks.
+                real = os.path.realpath(root)
+                if real in visited:
+                    print(f'Skipping repeated directory: {root}', file=sys.stderr)
+                    dirs.clear()
+                    continue
+                visited.add(real)
+            dirs[:] = [d for d in dirs if not d.startswith('.') and d != '__pycache__'
+                       and Path(root, d) not in skip]
             for name in files:
-                yield Path(root, name)
+                path = Path(root, name)
+                if follow or not path.is_symlink():
+                    yield path
         return
-    result = subprocess.run(cmd, check=False, stdout=subprocess.PIPE)
-    if result.returncode != 1:  # No matches is not a search error.
+    result = subprocess.run(cmd, capture_output=True, env=dict(os.environ, LC_ALL='C'))
+    # rg returns 2 even when only a dangling link was skipped. ag can
+    # report traversal errors on stderr while returning success.
+    if result.stderr:
+        sys.stderr.buffer.write(result.stderr)
+        warnings = os.fsdecode(result.stderr).splitlines()
+        if not follow or not all(map(link_warning, warnings)):
+            sys.exit('Source scan failed. Existing indexes were kept.')
+    if result.returncode not in (0, 1) and not (cmd[0] == 'rg' and result.returncode == 2 and result.stderr):
         result.check_returncode()
     for name in result.stdout.split(b'\0'):
         if name:
             yield Path(os.fsdecode(name))
 
 
-def sources():
+def sources(follow):
     skip = set()
     if Path('.skipdirs').is_file():
         for line in Path('.skipdirs').read_text().splitlines():
             line = line.strip()
             if line and not line.startswith('#'):
                 skip.add(Path(line))
-    for path in candidates():
+    parents = {}
+    for path in candidates(follow, skip):
         if path.suffix.lower() not in EXTENSIONS or skip.intersection(path.parents):
             continue
-        name = str(path.absolute())
+        if follow and path.is_symlink():
+            try:
+                path.stat()
+                name = str(path.resolve())
+            except OSError as error:
+                if error.errno not in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP):
+                    raise
+                print(f'Skipping broken link: {path}', file=sys.stderr)
+                continue
+        elif follow:
+            # Resolve each directory once on large source trees.
+            if path.parent not in parents:
+                parents[path.parent] = path.parent.resolve(strict=True)
+            name = str(parents[path.parent] / path.name)
+        else:
+            name = str(path.absolute())
         if any(c in name for c in '\r\n\t'):
             sys.exit(f'Unsupported control character in path: {name!r}')
         yield name
@@ -102,13 +156,18 @@ def main():
     parser.add_argument('--clean', action='store_true',
                         help='remove untracked Ctags and cscope indexes here')
     parser.add_argument('--dry-run', action='store_true', help='preview --clean')
+    parser.set_defaults(follow=os.getenv('DOTFILES_FOLLOW_SYMLINKS') != '0')
+    parser.add_argument('--follow', action='store_true',
+                        help='include linked sources and directories, even outside the project (default)')
+    parser.add_argument('--no-follow', dest='follow', action='store_false',
+                        help='skip symlinks for this scan')
     args = parser.parse_args()
     if args.clean:
         clean(args.dry_run)
         return
     if args.dry_run:
         parser.error('--dry-run requires --clean')
-    files = sorted(sources(), key=str.casefold)
+    files = sorted(set(sources(args.follow)), key=str.casefold)
     if not files:
         sys.exit('No source files found. Existing indexes were kept.')
     with tempfile.TemporaryDirectory(dir='.', prefix='.update_tags-') as directory:
