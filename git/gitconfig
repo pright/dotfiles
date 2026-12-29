@@ -1,8 +1,6 @@
 [user]
 	name = pright
 	email = pright.xj@gmail.com
-[includeIf "gitdir:~/work/"]
-	path = ~/.gitconfig-work
 [branch]
 	autosetuprebase = always
 [diff]
@@ -50,3 +48,19 @@
 	whitespace = fix
 [credential]
 	helper = cache
+
+[include]
+	path = ~/.gitconfig-local
+[includeIf "gitdir:~/dotfiles/"]
+	path = ~/.config/dotfiles/git-personal
+[includeIf "gitdir:~/personal/"]
+	path = ~/.config/dotfiles/git-personal
+# Legacy repositories under ~/config.
+[includeIf "gitdir:~/config/gitconfig/"]
+	path = ~/.config/dotfiles/git-personal
+[includeIf "gitdir:~/config/tmuxconf/"]
+	path = ~/.config/dotfiles/git-personal
+[includeIf "gitdir:~/config/utils/"]
+	path = ~/.config/dotfiles/git-personal
+[includeIf "gitdir:~/config/vimrc/"]
+	path = ~/.config/dotfiles/git-personal

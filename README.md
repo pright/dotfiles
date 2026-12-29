@@ -15,7 +15,11 @@ Linux 下的 [Vim](vim/README.md)、[tmux](tmux/README.md)、Git 和 Bash 配置
 
 ## Git 与 Gerrit
 
-`./install git` 和 `./install bin` 都会安装 `~/.local/bin/git-pub`。单装 Git 时无需配置 PATH。所有仓库都能用 `git pub`，只有 `~/work/` 下的仓库会额外读取 `~/.gitconfig-work`。
+`./install git` 和 `./install bin` 都会安装 `~/.local/bin/git-pub`。单装 Git 时无需配置 PATH。
+
+[gitconfig](git/gitconfig) 的 `[user]` 固定个人身份。工作机器在 `~/.gitconfig-local` 中设置 `[user]` 作为整机默认身份，也可在此保存内部地址映射。
+
+`~/dotfiles/` 和 `~/personal/` 下的仓库固定使用个人身份。旧的 `~/config/{gitconfig,tmuxconf,utils,vimrc}/` 保留同样的例外。修改个人身份后运行 `./install git`，在仓库内用 `git var GIT_AUTHOR_IDENT` 核对。
 
 ```sh
 git pub --show         # 仅预览目标，不联网

@@ -38,7 +38,7 @@ cat > "$work/foreign" <<'EOF'
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
 EOF
-printf 'export PATH="%s/.local/bin:$PATH"\n' "$HOME" >> "$work/foreign"
+printf '# >>> Codex installer >>>\nexport PATH="%s/.local/bin:$PATH"\n# <<< Codex installer <<<\n' "$HOME" >> "$work/foreign"
 cp "$work/foreign" "$HOME/.bashrc"
 echo 'source ~/.promptline.sh' >> "$HOME/.bashrc"
 echo '[ -r "$HOME/.config/dotfiles/env.sh" ] && . "$HOME/.config/dotfiles/env.sh"' >> "$HOME/.bashrc"
@@ -46,6 +46,7 @@ ln -s "$root/utils/bin/update_tags" "$HOME/bin/update_tags"
 echo keep > "$HOME/.vimrc"
 mkdir -p "$HOME/.local/bin"
 ln -s "$root/bin/clean_mess" "$HOME/.local/bin/clean_mess"
+ln -s "$root/git/personal" "$HOME/.gitconfig-personal"
 refuse --migrate
 [[ ! -e "$HOME/.gitconfig" && $(cat "$HOME/.vimrc") == keep ]]
 mv "$HOME/.vimrc" "$HOME/config/vimrc/_vimrc"
@@ -58,7 +59,25 @@ refuse --migrate
 unlink "$HOME/.gitconfig"
 install_config --migrate --dry-run
 [[ ! -e "$HOME/.gitconfig" && -L "$HOME/bin/relink" ]]
-install_config --migrate
+"$root/install" --no-plugins --migrate > "$work/install-log"
+grep -Fq 'On a work machine, set user.name and user.email in ~/.gitconfig-local' "$work/install-log"
+[[ ! -e "$HOME/.gitconfig-local" && ! -L "$HOME/.gitconfig-personal" ]]
+for arg in --dry-run --list --check; do
+    "$root/install" git "$arg" > "$work/install-log"
+    if grep -Fq '.gitconfig-local' "$work/install-log"; then exit 1; fi
+done
+personal="$HOME/.config/dotfiles/git-personal"
+mv "$personal" "$work/generated"
+echo keep > "$personal"
+refuse git
+[[ $(cat "$personal") == keep ]]
+mv "$work/generated" "$personal"
+echo '# stale' >> "$personal"
+refuse git --check
+install_config git
+install_config git --check
+[[ $(git config --file "$HOME/.gitconfig" --no-includes user.name) == pright ]]
+[[ $(git config --file "$HOME/.gitconfig" --no-includes user.email) == pright.xj@gmail.com ]]
 install_config
 [[ ! -L "$HOME/.local/bin/clean_mess" ]]
 ln -s "$work/custom" "$HOME/.local/bin/clean_mess"
@@ -76,13 +95,27 @@ grep -q '^\[OK\].*ripgrep' "$work/report"
 [[ $(stat -c %a "$XDG_DATA_HOME/tmux/resurrect") == 700 ]]
 [[ $(grep -c 'dotfiles/bashrc' "$HOME/.bashrc") == 1 ]]
 grep -Fxq '# Keep this' "$HOME/.config/dotfiles"/bashrc.before.*
-echo -e '[user]\n  name = Work' > "$HOME/.gitconfig-work"
-git -C "$HOME/work/repo" init -q
-[[ $(git -C "$HOME/work/repo" config user.name) == Work ]]
+[[ $(git config user.name) == pright ]]
+printf '[user]\n  name = Work\n' > "$HOME/.gitconfig-local"
+"$root/install" git > "$work/install-log"
+grep -Fq 'Incomplete Git work identity' "$work/install-log"
+printf '  email = work@example.org\n' >> "$HOME/.gitconfig-local"
+"$root/install" git > "$work/install-log"
+if grep -Fq '.gitconfig-local' "$work/install-log"; then exit 1; fi
+for repo in project work/repo personal-stuff src/repo personal/sub dotfiles config/other \
+            config/{gitconfig,tmuxconf,utils,vimrc}; do
+    git init -q "$HOME/$repo"
+    case $repo in
+        personal/*|dotfiles|config/gitconfig|config/tmuxconf|config/utils|config/vimrc) name=pright; email=pright.xj@gmail.com ;;
+        *) name=Work; email=work@example.org ;;
+    esac
+    [[ $(git -C "$HOME/$repo" config user.name) == "$name" ]]
+    [[ $(git -C "$HOME/$repo" config user.email) == "$email" ]]
+done
 [[ $(git -C "$HOME/work/repo" config alias.pub) == *git-pub* ]]
 [[ -z $(git config github.user) ]]
 [[ $(git config alias.wc) == 'log --raw --no-merges' ]]
-[[ $(git config user.name) == pright ]]
+[[ $(git config user.name) == Work ]]
 [[ -z $(git config --get http.sslVerify) ]]
 # Test the dotfiles hook independently of unmanaged startup commands.
 . "$HOME/.config/dotfiles/bashrc"

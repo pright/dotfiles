@@ -46,7 +46,7 @@ if [[ -d "$HOME/.tmux/resurrect" ]]; then snapshots="$HOME/.tmux/resurrect"; fi
 if [[ $mode == check ]]; then . "$root/tools/check.sh"; fi
 
 # Preflight all links. Migration accepts only the previous two layouts.
-sources=() targets=() retired=() link_count=0
+sources=() targets=() retired=() link_count=0 refresh_personal=false
 link() {
     local src="$root/$1" dst="$HOME/$2" old=${3-} target
     (( ++link_count ))
@@ -72,6 +72,27 @@ fi
 if selected git; then
     link git/gitignore .gitignore gitconfig/_gitignore
     link git/gitconfig .gitconfig gitconfig/_gitconfig
+    # Reapply only [user] after host overrides, without re-including all of gitconfig.
+    personal="$config/git-personal"
+    marker='# Generated from git/gitconfig by ./install git'
+    identity=$(awk '/^[[:space:]]*\[/ { user = ($1 == "[user]") } user' "$root/git/gitconfig")
+    [[ -n $identity ]] || fail 'Missing [user] in git/gitconfig'
+    expected="$marker"$'\n'"$identity"
+    if [[ $mode == list ]]; then
+        echo "[file] $personal"
+    elif [[ -L $personal || ( -e $personal && ! -f $personal ) ]] ||
+         [[ -f $personal && $(head -n 1 "$personal") != "$marker" ]]; then
+        fail "Unmanaged path: $personal"
+    elif [[ ! -f $personal || $(cat "$personal") != "$expected" ]]; then
+        if [[ $mode == check ]]; then fail 'Run ./install git to refresh the personal identity.'; fi
+        echo "Update $personal"
+        refresh_personal=true
+    fi
+    legacy="$HOME/.gitconfig-personal"
+    if [[ -L $legacy && $(readlink -m "$legacy") == "$root/git/personal" ]]; then
+        retired+=("$legacy")
+        if [[ $mode != list ]]; then echo "Obsolete link: $legacy"; fi
+    fi
     legacy="$config/git-work"
     if [[ -L $legacy && $(readlink -m "$legacy") == "$root/git/work" ]]; then
         retired+=("$legacy")
@@ -147,6 +168,12 @@ fi
 if [[ $mode == check ]]; then check_installed; fi
 
 if [[ $mode == install ]]; then
+    if $refresh_personal; then
+        mkdir -p "$config"
+        tmp=$(mktemp "$config/git-personal.XXXXXX")
+        printf '%s\n' "$expected" > "$tmp"
+        mv -T "$tmp" "$personal"
+    fi
     for i in "${!targets[@]}"; do
         mkdir -p "$(dirname -- "${targets[i]}")"
         ln -sfnT -- "${sources[i]}" "${targets[i]}"
@@ -174,6 +201,15 @@ done
 for name in "${tools[@]}"; do
     if selected "$name"; then "$root/tools/install" "$name" "$mode" "$upgrade"; fi
 done
+if [[ $mode == install ]] && selected git; then
+    work_name=$(git config --file "$HOME/.gitconfig-local" --get user.name || :)
+    work_email=$(git config --file "$HOME/.gitconfig-local" --get user.email || :)
+    if [[ -z $work_name && -z $work_email ]]; then
+        echo 'Git defaults to your personal identity. On a work machine, set user.name and user.email in ~/.gitconfig-local.'
+    elif [[ -z $work_name || -z $work_email ]]; then
+        echo 'Incomplete Git work identity. Set both user.name and user.email in ~/.gitconfig-local.'
+    fi
+fi
 if [[ $mode == install ]] && selected autojump && [[ ! -f $config/autojump.sh ]]; then
     echo 'Run ./install shell and open a new Bash session for j and jc.'
 fi
