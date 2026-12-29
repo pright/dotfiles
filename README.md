@@ -15,11 +15,13 @@ Linux 下的 [Vim](vim/README.md)、[tmux](tmux/README.md)、Git 和 Bash 配置
 
 ## Git 与 Gerrit
 
-`./install git` 和 `./install bin` 都会安装 `~/.local/bin/git-pub`。单装 Git 时无需配置 PATH。
+`./install git` 和 `./install bin` 都会安装 `~/.local/bin/git-pub`。单装 Git 时无需配置 PATH。`git clsm` 克隆仓库及子模块。
 
 [gitconfig](git/gitconfig) 的 `[user]` 固定个人身份。工作机器在 `~/.gitconfig-local` 中设置 `[user]` 作为整机默认身份，也可在此保存内部地址映射。
 
 `~/dotfiles/` 和 `~/personal/` 下的仓库固定使用个人身份。旧的 `~/config/{gitconfig,tmuxconf,utils,vimrc}/` 保留同样的例外。修改个人身份后运行 `./install git`，在仓库内用 `git var GIT_AUTHOR_IDENT` 核对。
+
+安装 Git 配置时检测到 delta 就启用双栏差异和 `n` / `N` 导航。卸载 delta 后重新运行 `./install git` 恢复默认分页器。
 
 ```sh
 git pub --show         # 仅预览目标，不联网
@@ -43,14 +45,15 @@ Vim 模块安装 vim-plug、插件和 fzf 二进制。需要 Bash 快捷键和�
 
 ```sh
 ./install rg              # 仅补装 ripgrep
+./install delta           # 补装 Git 差异查看器
 ./install tmux-bin        # 可选，安装用户版 tmux，保留系统版
 ./install autojump        # 仅补装 autojump，j 和 jc 由 shell 模块加载
-./install tools           # 补装 rg、autojump、clangd 和 Ruff
+./install tools           # 补装 rg、delta、autojump、clangd 和 Ruff
 ./install tools --check
 ./install tools --upgrade # 升级到仓库指定版本
 ```
 
-除显式指定 `tmux-bin` 外，优先使用已有命令。autojump 的跳转记录保留在本机。下载的工具安装在 `~/.local/opt`，链接到 `~/.local/bin`。升级只切换本仓库管理的链接，保留旧版本。需要 curl、sha256sum 和 tar 或 unzip。[工具版本](tools/install) 支持 Linux x86_64，rg 和 tmux 也支持 ARM64，autojump 使用 Python 3。搜索优先用 rg，其次用 ag，共用[忽略规则](shell/agignore)。
+除显式指定 `tmux-bin` 外，优先使用已有命令。autojump 的跳转记录保留在本机。下载的工具安装在 `~/.local/opt`，链接到 `~/.local/bin`。升级只切换本仓库管理的链接，保留旧版本。需要 curl、sha256sum 和 tar 或 unzip。[工具版本](tools/install) 支持 Linux x86_64，rg、delta 和 tmux 也支持 ARM64，autojump 使用 Python 3。搜索优先用 rg，其次用 ag，共用[忽略规则](shell/agignore)。
 
 ## 工程工具
 

@@ -82,6 +82,16 @@ case "$name:$arch" in
             sha=8ded7724c932105d36caa6a3ba841f9dd4f31ae825c4c5e1edce8fd9a30ecca2
         fi
         url="https://github.com/tmux/tmux-builds/releases/download/v$version/tmux-$version-linux-$arch.tar.gz" ;;
+    delta:x86_64|delta:aarch64)
+        version=0.21.2
+        if [[ $arch == x86_64 ]]; then
+            sha=d4c55c9b9991c308cad84412e8a8afdc990779e4dd021f6ebb277a4249719b9f
+            package="delta-$version-$arch-unknown-linux-musl"
+        else
+            sha=36dca3ddb293d2fa635aa2bf9c53c0ba2d38dcd749290d81c6685974cf3799c4
+            package="delta-$version-$arch-unknown-linux-gnu"
+        fi
+        url="https://github.com/dandavison/delta/releases/download/$version/$package.tar.gz" ;;
     autojump:*)
         version=22.5.1
         sha=765fabda130eb4df70d1c1e5bc172e1d18f8ec22c6b89ff98f1674335292e99f
@@ -142,6 +152,11 @@ case "$name" in
         cp "$work/$package/bin/"{autojump.bash,autojump_*.py} "$stage/bin/"
         sed '1c#!/usr/bin/env python3' "$work/$package/bin/autojump" > "$stage/bin/autojump"
         chmod 755 "$stage/bin/autojump" ;;
+    delta)
+        mkdir -p "$stage/bin"
+        tar -xzf "$archive" -C "$work" "$package/delta" "$package/LICENSE"
+        mv "$work/$package/delta" "$stage/bin/"
+        mv "$work/$package/LICENSE" "$stage/" ;;
     rg)
         mkdir -p "$stage/bin"
         tar -xzf "$archive" -C "$work" "$package/rg" "$package/LICENSE-MIT" "$package/COPYING" "$package/UNLICENSE"

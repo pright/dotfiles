@@ -5,12 +5,12 @@ config="$HOME/.config/dotfiles"
 fail() { echo "[FAIL] $*" >&2; exit 1; }
 usage() {
     echo 'Usage: ./install [--check|--list|--dry-run] [--migrate] [--no-plugins] [git vim tmux bin shell ...]'
-    echo '       ./install [--upgrade] [--check|--list|--dry-run] tools|rg|clangd|ruff|autojump|tmux-bin'
-    echo 'Default: git vim tmux bin shell. tools includes rg, clangd, ruff and autojump.'
+    echo '       ./install [--upgrade] [--check|--list|--dry-run] tools|rg|clangd|ruff|autojump|delta|tmux-bin'
+    echo 'Default: git vim tmux bin shell. tools includes rg, clangd, ruff, autojump and delta.'
     echo 'Use --list to show all destinations including optional tools, or specify modules.'
 }
 
-tools=(rg clangd ruff autojump)
+tools=(rg clangd ruff autojump delta)
 declare -A modules=()
 migrate=false plugins=true mode=install upgrade=false
 for arg in "$@"; do
@@ -22,7 +22,7 @@ for arg in "$@"; do
         --no-plugins) plugins=false ;;
         --upgrade) upgrade=true ;;
         --help|-h) usage; exit 0 ;;
-        git|vim|tmux|tmux-bin|bin|shell|rg|clangd|ruff|autojump) modules[$arg]=1 ;;
+        git|vim|tmux|tmux-bin|bin|shell|rg|clangd|ruff|autojump|delta) modules[$arg]=1 ;;
         tools) for name in "${tools[@]}"; do modules[$name]=1; done ;;
         utils) modules[bin]=1 ;;  # Previous CLI name
         *) usage >&2; fail "Unknown option or module: $arg" ;;
@@ -99,6 +99,15 @@ if selected git; then
     if [[ -L $legacy && $(readlink -m "$legacy") == "$root/git/work" ]]; then
         retired+=("$legacy")
         if [[ $mode != list ]]; then echo "Obsolete link: $legacy"; fi
+    fi
+fi
+if selected git || selected delta; then
+    delta_config="$config/git-delta"
+    if selected delta || [[ $mode == list ]] || command -v delta >/dev/null || [[ -x $HOME/.local/bin/delta ]]; then
+        link git/delta .config/dotfiles/git-delta
+    elif [[ -L $delta_config && $(readlink -m "$delta_config") == "$root/git/delta" ]]; then
+        retired+=("$delta_config")
+        echo "Obsolete link: $delta_config"
     fi
 fi
 if selected vim; then

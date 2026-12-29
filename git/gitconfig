@@ -16,6 +16,7 @@
 	# Fallback when ~/.local/bin is not on PATH.
 	pub = "!\"$HOME/.local/bin/git-pub\""
 	cl = "clone"
+	clsm = "clone --recurse-submodules"
 	sm = "submodule"
 	sma = "submodule add"
 	smu = "submodule update --init"
@@ -50,6 +51,7 @@
 	helper = cache
 
 [include]
+	path = ~/.config/dotfiles/git-delta
 	path = ~/.gitconfig-local
 [includeIf "gitdir:~/dotfiles/"]
 	path = ~/.config/dotfiles/git-personal

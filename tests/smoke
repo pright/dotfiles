@@ -96,6 +96,19 @@ grep -q '^\[OK\].*ripgrep' "$work/report"
 [[ $(grep -c 'dotfiles/bashrc' "$HOME/.bashrc") == 1 ]]
 grep -Fxq '# Keep this' "$HOME/.config/dotfiles"/bashrc.before.*
 [[ $(git config user.name) == pright ]]
+[[ $(git config alias.clsm) == 'clone --recurse-submodules' ]]
+# An external delta should be used as-is, including on upgrades.
+printf '#!/bin/sh\necho "delta 0.21.2"\n' > "$work/tools/delta"
+chmod +x "$work/tools/delta"
+install_config delta --upgrade
+[[ ! -e "$HOME/.local/bin/delta" ]]
+[[ $(git config core.pager) == delta && $(git config interactive.diffFilter) == 'delta --color-only' ]]
+[[ $(git config delta.navigate) == true && $(git config delta.side-by-side) == true ]]
+unlink "$work/tools/delta"
+install_config git
+if ! command -v delta >/dev/null; then
+    [[ ! -L "$HOME/.config/dotfiles/git-delta" && -z $(git config core.pager) ]]
+fi
 printf '[user]\n  name = Work\n' > "$HOME/.gitconfig-local"
 "$root/install" git > "$work/install-log"
 grep -Fq 'Incomplete Git work identity' "$work/install-log"

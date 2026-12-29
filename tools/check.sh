@@ -66,7 +66,7 @@ if selected vim || selected bin || selected shell; then
 fi
 if $with_tools; then
     need curl sha256sum
-    if selected rg || selected autojump || selected tmux-bin; then need tar gzip; fi
+    if selected rg || selected delta || selected autojump || selected tmux-bin; then need tar gzip; fi
     if selected autojump; then need python3; fi
     if selected clangd || selected ruff; then need unzip; fi
 fi
