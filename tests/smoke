@@ -34,6 +34,9 @@ grep -Fq "$HOME/.local/bin/update_tags -> $root/bin/update_tags" "$work/paths"
 grep -Fq "$HOME/.config/dotfiles/rg.conf" "$work/paths"
 grep -Fq "$HOME/.tmux/plugins/" "$work/paths"
 grep -Fq zoxide "$work/paths"
+python3 "$root/tests/menu.py"
+refuse -i
+refuse --menu bin
 [[ ! -e "$HOME/.config" && ! -e "$HOME/.local" && ! -e "$HOME/.bashrc" ]]
 grep -Fq "$personal" "$work/paths"
 grep -Fq "$HOME/.config/dotfiles/git-paths" "$work/paths"

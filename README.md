@@ -14,11 +14,14 @@ cd ~/dotfiles
 ```sh
 ./install --list                 # 所有安装路径，支持指定模块
 ./install --dry-run              # 只预览待执行的操作
+./install -i                     # 交互多选，等同于 --menu
 ./install                        # git vim tmux bin shell
 ./install git bin shell          # 只安装指定模块
 ./install --migrate --no-plugins # 从旧目录布局迁移，保留现有插件
 ./install --check                # 检查链接、依赖和插件
 ```
+
+菜单默认勾选前五项。用 ↑/↓ 或 `j` / `k` 移动，空格切换，`a` 全选或清空，`d` 恢复默认，回车确认，`q` 或 `Esc` 取消。用 `./install -i --dry-run` 预览所选操作。
 
 安装使用 Bash 和软链接。发现同名文件或其他来源的链接会停止。shell 模块备份已有的 `~/.bashrc`，加载提示符、zoxide 和 PATH。第三方安装器写入的启动命令原样保留。新开终端生效。
 

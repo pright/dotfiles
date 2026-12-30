@@ -4,18 +4,21 @@ root=$(cd -- "$(dirname -- "$0")" && pwd -P)
 config="$HOME/.config/dotfiles"
 fail() { echo "[FAIL] $*" >&2; exit 1; }
 usage() {
-    echo 'Usage: ./install [--check|--list|--dry-run] [--migrate] [--no-plugins] [git vim tmux bin shell ...]'
+    echo 'Usage: ./install [--check|--list|--dry-run] [--migrate] [--no-plugins] [-i | git vim tmux bin shell ...]'
     echo '       ./install [--upgrade] [--check|--list|--dry-run] tools|rg|clangd|ruff|zoxide|delta|tmux-bin'
+    echo 'Use -i or --menu instead of module names to select targets interactively.'
     echo 'Default: git vim tmux bin shell. tools includes rg, clangd, ruff, zoxide and delta.'
     echo 'Use --list to show all destinations including optional tools, or specify modules.'
     echo 'Git identities are optional. Run ./install git to add missing identities. Press Enter to skip.'
 }
 
+defaults=(git vim tmux bin shell)
 tools=(rg clangd ruff zoxide delta)
 declare -A modules=()
-migrate=false plugins=true mode=install upgrade=false
+migrate=false plugins=true mode=install upgrade=false menu=false
 for arg in "$@"; do
     case "$arg" in
+        -i|--menu) menu=true ;;
         --migrate) migrate=true ;;
         --dry-run) mode=preview ;;
         --check) mode=check ;;
@@ -29,12 +32,17 @@ for arg in "$@"; do
         *) usage >&2; fail "Unknown option or module: $arg" ;;
     esac
 done
+if $menu; then
+    (( ${#modules[@]} == 0 )) || fail 'Use --menu without module names.'
+    . "$root/tools/menu.sh"
+    choose_modules >&2
+fi
 selected() { [[ ${modules[$1]-} == 1 ]]; }
 prompt_git=true
 if (( ${#modules[@]} == 0 )); then
     # A normal reinstall should respect an earlier decision to skip either identity.
     if [[ -L $HOME/.gitconfig && $HOME/.gitconfig -ef $root/git/gitconfig ]]; then prompt_git=false; fi
-    for arg in git vim tmux bin shell; do modules[$arg]=1; done
+    for arg in "${defaults[@]}"; do modules[$arg]=1; done
     if [[ $mode == list ]]; then
         modules[tmux-bin]=1
         for name in "${tools[@]}"; do modules[$name]=1; done

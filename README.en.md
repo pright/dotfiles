@@ -14,11 +14,14 @@ The first Git install prompts for a default identity, then a personal override. 
 ```sh
 ./install --list                 # List destinations for all or selected modules
 ./install --dry-run              # Preview changes
+./install -i                     # Select modules interactively, same as --menu
 ./install                        # Install git, vim, tmux, bin and shell
 ./install git bin shell          # Install selected modules
 ./install --migrate --no-plugins # Migrate an old layout and keep installed plugins
 ./install --check                # Check links, dependencies and plugins
 ```
+
+The menu preselects the first five items. Move with ↑/↓ or `j` / `k`, toggle with Space, select all or clear with `a` and restore defaults with `d`. Press Enter to confirm or `q` / `Esc` to cancel. Use `./install -i --dry-run` to preview your selection.
 
 The Bash installer creates symlinks and stops if a file or an unrelated link occupies a destination. The shell module backs up an existing `~/.bashrc` before changing it and loads the prompt, zoxide and PATH settings. It preserves startup commands added by other installers. Open a new terminal to pick up the changes.
 
