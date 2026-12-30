@@ -132,7 +132,7 @@ for repo in project work/repo personal-stuff src/repo personal/sub dotfiles conf
             config/{gitconfig,tmuxconf,utils,vimrc}; do
     git init -q "$HOME/$repo"
     case $repo in
-        personal/*|dotfiles|config/gitconfig|config/tmuxconf|config/utils|config/vimrc) name=pright; email=pright.xj@gmail.com ;;
+        personal/*|dotfiles) name=pright; email=pright.xj@gmail.com ;;
         *) name=Work; email=work@example.org ;;
     esac
     [[ $(git -C "$HOME/$repo" config user.name) == "$name" ]]

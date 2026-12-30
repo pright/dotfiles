@@ -30,7 +30,7 @@ With `fetch.prune` enabled, Git removes stale references according to the remote
 
 The `[user]` section in [gitconfig](git/gitconfig) sets your personal identity. On a work machine, set `[user]` in `~/.gitconfig-local` to make your work identity the default. This file can also hold private URL mappings.
 
-Repositories under `~/dotfiles/` and `~/personal/` always use the personal identity. The same applies to the legacy paths under `~/config/{gitconfig,tmuxconf,utils,vimrc}/`. After changing your personal identity, run `./install git` and verify it inside a repository with `git var GIT_AUTHOR_IDENT`.
+Repositories under `~/dotfiles/` and `~/personal/` always use the personal identity. After changing your personal identity, run `./install git` and verify it inside a repository with `git var GIT_AUTHOR_IDENT`.
 
 If the installer finds delta, it enables side-by-side diffs and navigation with `n` and `N`. After removing delta, run `./install git` to restore the default pager.
 

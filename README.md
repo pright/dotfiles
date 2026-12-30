@@ -30,7 +30,7 @@ cd ~/dotfiles
 
 [gitconfig](git/gitconfig) 的 `[user]` 固定个人身份。工作机器在 `~/.gitconfig-local` 中设置 `[user]` 作为整机默认身份，也可在此保存内部地址映射。
 
-`~/dotfiles/` 和 `~/personal/` 下的仓库固定使用个人身份。旧的 `~/config/{gitconfig,tmuxconf,utils,vimrc}/` 保留同样的例外。修改个人身份后运行 `./install git`，在仓库内用 `git var GIT_AUTHOR_IDENT` 核对。
+`~/dotfiles/` 和 `~/personal/` 下的仓库固定使用个人身份。修改个人身份后运行 `./install git`，在仓库内用 `git var GIT_AUTHOR_IDENT` 核对。
 
 安装 Git 配置时检测到 delta 就启用双栏差异和 `n` / `N` 导航。卸载 delta 后重新运行 `./install git` 恢复默认分页器。
 
