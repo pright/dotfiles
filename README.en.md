@@ -22,6 +22,12 @@ The first Git install prompts for a default identity, then a personal override. 
 
 The Bash installer creates symlinks and stops if a file or an unrelated link occupies a destination. The shell module backs up an existing `~/.bashrc` before changing it and loads the prompt, zoxide and PATH settings. It preserves startup commands added by other installers. Open a new terminal to pick up the changes.
 
+## Routine updates
+
+Run `git pull --ff-only` from the repository root. Existing scripts and settings update through symlinks, so you can usually skip reinstallation. Restart Vim, open a new Bash session or press `Ctrl-b R` in tmux to reload the relevant settings.
+
+For new scripts, plugins or links, rerun the affected modules, for example `./install bin` or `./install vim tmux`. Run `./install --check` to check the installation.
+
 ## Git and Gerrit
 
 Both `./install git` and `./install bin` install `~/.local/bin/git-pub`. The Git module alone makes `git pub` work without a PATH change. Use `git clsm` to clone a repository with its submodules.

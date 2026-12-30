@@ -22,6 +22,12 @@ cd ~/dotfiles
 
 安装使用 Bash 和软链接。发现同名文件或其他来源的链接会停止。shell 模块备份已有的 `~/.bashrc`，加载提示符、zoxide 和 PATH。第三方安装器写入的启动命令原样保留。新开终端生效。
 
+## 日常更新
+
+在仓库根目录运行 `git pull --ff-only`。已有脚本和配置通过软链接更新，通常无需重装。重启 Vim、新开 Bash 或在 tmux 中按 `Ctrl-b R` 加载相应配置。
+
+新增脚本、插件或链接时，运行对应模块的安装命令，例如 `./install bin` 或 `./install vim tmux`。可用 `./install --check` 检查安装状态。
+
 ## Git 与 Gerrit
 
 `./install git` 和 `./install bin` 都会安装 `~/.local/bin/git-pub`。单装 Git 时无需配置 PATH。`git clsm` 克隆仓库及子模块。
