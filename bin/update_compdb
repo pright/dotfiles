@@ -19,7 +19,13 @@ KERNEL = ROOT / 'scripts/clang-tools/gen_compile_commands.py'
 FLAGS = ROOT / 'compile_flags.txt'
 MAKEFILES = ('GNUmakefile', 'makefile', 'Makefile')
 COMPILER = re.compile(r'(?:[\w.+-]+-)?(?:cc|c\+\+|gcc|g\+\+|clang|clang\+\+)(?:-\d+(?:\.\d+)*)?')
-SOURCES = {'.c', '.cc', '.cp', '.cpp', '.cxx', '.c++', '.m', '.mm'}
+SOURCES = {'.c', '.cc', '.cp', '.cpp', '.cxx', '.c++', '.m', '.mm', '.s'}
+BINUTILS = re.compile(r'(?:[\w.+-]+-)?(?:ar|ranlib|size|objcopy)')
+# Make recipes sometimes replace an options file only when its contents change.
+# Match this one file operation, never an arbitrary conditional or shell script.
+UPDATE_FILE = re.compile(
+    r'if\s+cmp\s+-s\s+([\w./+-]+)\s+([\w./+-]+)\s*;\s*'
+    r'then\s+rm\s+-f\s+\1\s*;\s*else\s+mv\s+\1\s+\2\s*;\s*fi')
 SKIP_VALUE = {'-o', '-MF', '-MT', '-MQ', '-MJ', '-L', '-l', '-Xlinker'}
 KEEP_VALUE = {'-I', '-D', '-U', '-include', '-imacros', '-isystem', '-iquote', '-idirafter',
               '-isysroot', '--sysroot', '-target', '--target', '-B', '-Xclang', '-std'}
@@ -56,9 +62,15 @@ def compile_entries(line, build):
     args = shlex.split(line, comments=True)
     if not args:
         return
+    if UPDATE_FILE.fullmatch(line.strip()):
+        return
+    tool = Path(args[0]).name
+    if tool in ('echo', 'printf'):
+        # Allow a single output redirect, but still reject chained commands.
+        line = re.sub(r'>>?\s*[\w./+-]+\s*$', '', line)
     if re.search(r'[;&|`<>$*?]', line):
         raise ValueError('shell expansion or compound command')
-    if Path(args[0]).name in ('echo', 'printf', 'mkdir', 'ar', 'ranlib', 'rm'):
+    if tool in ('echo', 'printf', 'mkdir', 'rm') or BINUTILS.fullmatch(tool):
         return
     if Path(args[0]).name in ('ccache', 'sccache', 'distcc'):
         args = args[1:]

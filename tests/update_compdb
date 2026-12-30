@@ -120,6 +120,31 @@ assert [e['arguments'] for e in entries] == [
 ]
 CHECK
 
+    mkdir "$work/firmware"
+    cd "$work/firmware"
+    touch main.c startup.S layout.ld.S
+    cat > Makefile <<'MAKE'
+all:
+	@mkdir -p out
+	@printf '%s\n' 'gcc' '-O2' 'main.c startup.S' > out/options.tmp
+	@if cmp -s out/options.tmp out/options; then rm -f out/options.tmp; else mv out/options.tmp out/options; fi
+	riscv64-unknown-elf-gcc -Iinc -MMD -MP -c main.c -o out/main.o
+	riscv64-unknown-elf-gcc -DASM -c startup.S -o out/startup.o
+	riscv64-unknown-elf-gcc -E -P -x c layout.ld.S -o out/layout.ld
+	riscv64-unknown-elf-gcc -Tout/layout.ld out/main.o out/startup.o -o out/main.elf
+	riscv64-unknown-elf-size out/main.elf
+	riscv64-unknown-elf-objcopy -O binary out/main.elf out/main.bin
+MAKE
+    "$tool"
+    [[ ! -e out ]]
+    python3 - <<'PY'
+import json
+entries = json.load(open('compile_commands.json'))
+assert [e['file'] for e in entries] == ['main.c', 'startup.S']
+assert entries[0]['arguments'][1:] == ['-Iinc', '-c', 'main.c']
+assert entries[1]['arguments'][1:] == ['-DASM', '-c', 'startup.S']
+PY
+
     mkdir "$work/complex"
     cd "$work/complex"
     touch main.c
@@ -134,6 +159,14 @@ MAKE
     refuse
     grep -q Bear "$work/log"
     [[ ! -e main.o && ! -e compile_commands.json ]]
+    for recipe in 'printf file > opts && cc -c other.c' \
+                  'if cmp -s a b; then rm -f a; else cc -c other.c; fi' \
+                  'arm-none-eabi-size demo.elf; cc -c other.c'; do
+        printf 'all:\n\tcc -c main.c\n\t%s\n' "$recipe" > makefile
+        refuse
+        grep -q 'compound command' "$work/log"
+        [[ ! -e compile_commands.json ]]
+    done
     printf 'all:\n\tcc @opts.rsp -c main.c\n' > makefile
     refuse
     [[ ! -e compile_commands.json ]]
