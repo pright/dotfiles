@@ -38,7 +38,7 @@ let g:clangd_background_index = 1
 - Python 补全需要支持 Python 3 的 Vim。安装 Ruff 并使其在 PATH 中可用后，`Space ll` 会检查当前缓冲区的内容，包括未保存的修改。
 - Rust 使用 Vim 随附的语法高亮和缩进。`:RustPlay` 依赖额外的 webapi-vim，默认不可用。
 - 偶尔需要分享 Gist 时可在终端使用可选的 `gh gist create`。
-- 中文文档使用 vimcdoc。SnipMate 先加载上游片段，再加载本仓库的个人覆盖项，包括 C 头文件保护和独立一行的大括号。
+- 中文文档使用 vimcdoc。SnipMate 先加载上游片段，再加载本仓库的个人覆盖项。C/C++ 片段展开时，函数、控制语句和类型定义的左大括号放在行尾，如 `if (ready) {` 和 `} else {`。这只影响片段，不会重排已有代码。
 - 备份、交换、撤销文件分别放入 `~/.vim/backup/`、`~/.vim/swap/`、`~/.vim/undo/`。持久撤销会保留编辑历史。大于 5 MiB 的文件只对每行前 300 列做语法高亮。
 
 ## C/C++ 工程

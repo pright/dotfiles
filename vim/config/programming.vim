@@ -144,6 +144,22 @@ if executable('ruff')
     augroup END
 endif
 
-" vim-snipmate
+" Keep C/C++ braces attached in upstream snippets without copying whole templates.
+function! s:GetSnippets(scopes, trigger) abort
+    let l:snippets = snipMate#GetSnippets(a:scopes, a:trigger)
+    if &filetype ==# 'c' || &filetype ==# 'cpp'
+        for l:variants in values(l:snippets)
+            for l:item in values(l:variants)
+                " SnipMate stores each variant as [body, parser version].
+                if type(l:item) == v:t_list
+                    let l:item[0] = substitute(l:item[0], '\n\s*{\ze\%(\n\|$\)', ' {', 'g')
+                endif
+            endfor
+        endfor
+    endif
+    return l:snippets
+endfunction
+
 let g:snipMate = { 'snippet_version': 1,
+            \ 'get_snippets': function('s:GetSnippets'),
             \ 'snippet_dirs': split(&runtimepath, ',') + [fnamemodify(resolve(expand('<sfile>:p')), ':h:h')] }

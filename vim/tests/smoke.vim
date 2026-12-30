@@ -104,6 +104,28 @@ call assert_equal(3, line('.'))
 call feedkeys('[q', 'xt')
 call assert_equal(1, line('.'))
 
+edit sample.c
+call feedkeys("iife\<Tab>ready\<Tab>run();\<Tab>stop();\<Esc>", 'xt')
+call assert_equal(['if (ready) {', '    run();', '} else {', '    stop();', '}'], getline(1, '$'))
+edit loop.c
+call feedkeys("ifor\<Tab>size\<Tab>j\<Tab>++\<Tab>run();\<Esc>", 'xt')
+call assert_equal(['for (j = 0; j < size; j++) {', '    run();', '}'], getline(1, '$'))
+edit function.c
+call feedkeys("ifun\<Tab>int\<Tab>read_value\<Tab>void\<Tab>return 0;\<Esc>", 'xt')
+call assert_equal(['int read_value(void) {', '    return 0;', '}'], getline(1, '$'))
+edit widget.h
+call feedkeys("ioncec\<Tab>\<Esc>", 'xt')
+call assert_equal('#ifndef _WIDGET_H_', getline(1))
+call assert_equal('#define _WIDGET_H_', getline(2))
+call assert_equal('extern "C" {', getline(5))
+edit widget.cpp
+call feedkeys("imfun\<Tab>\<Esc>", 'xt')
+call assert_equal('void widget::memberFunction() {', getline(1))
+edit handler.cpp
+call feedkeys("itry\<Tab>...\<Esc>", 'xt')
+call assert_equal('try {', getline(1))
+call assert_equal('} catch (...) {', getline(3))
+
 edit sample.rs
 call assert_equal('rust', &filetype)
 call assert_equal('rust', get(b:, 'current_syntax', ''))

@@ -12,7 +12,7 @@ unset DOTFILES_FOLLOW_SYMLINKS RIPGREP_CONFIG_PATH TMUX TMUX_PANE
 "$repo/../install" vim --no-plugins >/dev/null
 cd "$work/project"
 printf '%s\n' 'int marker; // FIXME' > 'file one.c'
-cp 'file one.c' tags
+printf 'marker\tfile one.c\t1;"\tv\n' > tags
 cp 'file one.c' generated.map
 
 check_vim() {
