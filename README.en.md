@@ -9,7 +9,7 @@ git clone https://github.com/pright/dotfiles.git ~/dotfiles
 cd ~/dotfiles
 ```
 
-Before installing the Git module, set your own name and email in the `[user]` section of [gitconfig](git/gitconfig).
+The first Git install prompts for a default identity, then a personal override. If you use one identity, fill in only the first. Press Enter to skip either or both. A normal reinstall skips these prompts. Run `./install git` to add missing identities later.
 
 ```sh
 ./install --list                 # List destinations for all or selected modules
@@ -28,9 +28,10 @@ Both `./install git` and `./install bin` install `~/.local/bin/git-pub`. The Git
 
 With `fetch.prune` enabled, Git removes stale references according to the remote's fetch refspec. For a repository with custom mappings, use `git config --local fetch.prune false` to opt out. If you rebase often, try `git config --local rerere.enabled true` to reuse recorded conflict resolutions.
 
-The `[user]` section in [gitconfig](git/gitconfig) sets your personal identity. On a work machine, set `[user]` in `~/.gitconfig-local` to make your work identity the default. This file can also hold private URL mappings.
+- `~/.gitconfig-local` holds the default identity for this machine and can also hold private URL mappings.
+- `~/.config/dotfiles/git-personal` optionally overrides the default for repositories under `~/dotfiles/` and `~/personal/`.
 
-Repositories under `~/dotfiles/` and `~/personal/` always use the personal identity. After changing your personal identity, run `./install git` and verify it inside a repository with `git var GIT_AUTHOR_IDENT`.
+Edit either file directly to change an identity. Run `git var GIT_AUTHOR_IDENT` inside a repository to verify the active identity. Git will not guess your identity. If you skip the default, you can set `user.name` and `user.email` with `git config --local` in repositories outside the personal scope.
 
 If the installer finds delta, it enables side-by-side diffs and navigation with `n` and `N`. After removing delta, run `./install git` to restore the default pager.
 

@@ -9,7 +9,7 @@ git clone https://github.com/pright/dotfiles.git ~/dotfiles
 cd ~/dotfiles
 ```
 
-安装 Git 模块前，请把 [gitconfig](git/gitconfig) 中的 `[user]` 改为自己的姓名和邮箱。
+首次安装 Git 模块时，依次提示填写默认身份和个人身份。只用一个身份时填第一项即可。两项都可按回车跳过。普通重装不会再问，运行 `./install git` 可补填缺少的身份。
 
 ```sh
 ./install --list                 # 所有安装路径，支持指定模块
@@ -28,9 +28,10 @@ cd ~/dotfiles
 
 默认启用 `fetch.prune`，按远程的 fetch 映射清理过期引用。使用自定义映射的仓库可按需执行 `git config --local fetch.prune false`。频繁 rebase 的仓库可单独试用 `git config --local rerere.enabled true`。
 
-[gitconfig](git/gitconfig) 的 `[user]` 固定个人身份。工作机器在 `~/.gitconfig-local` 中设置 `[user]` 作为整机默认身份，也可在此保存内部地址映射。
+- `~/.gitconfig-local` 保存本机默认身份，也可保存内部地址映射。
+- `~/.config/dotfiles/git-personal` 可选。仅在 `~/dotfiles/` 和 `~/personal/` 下的仓库中覆盖默认身份。
 
-`~/dotfiles/` 和 `~/personal/` 下的仓库固定使用个人身份。修改个人身份后运行 `./install git`，在仓库内用 `git var GIT_AUTHOR_IDENT` 核对。
+直接编辑对应文件即可修改身份。在仓库内运行 `git var GIT_AUTHOR_IDENT` 核对。Git 不自动推断身份，未配置默认身份时，个人范围以外的仓库可用 `git config --local` 设置 `user.name` 和 `user.email`。
 
 安装 Git 配置时检测到 delta 就启用双栏差异和 `n` / `N` 导航。卸载 delta 后重新运行 `./install git` 恢复默认分页器。
 

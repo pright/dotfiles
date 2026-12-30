@@ -14,13 +14,22 @@ cd "$HOME/work/demo"
 # Git alone, no Bash startup file or PATH change.
 "$root/install" git --dry-run >/dev/null
 [[ ! -e "$HOME/.gitconfig" && -L "$HOME/.config/dotfiles/git-work" ]]
-"$root/install" git >/dev/null
+cat > "$HOME/.config/dotfiles/git-personal" <<'EOF'
+# Generated from git/gitconfig by ./install git
+[user]
+    name = Previous User
+    email = previous@example.org
+EOF
+"$root/install" git <<< $'Default User\ndefault@example.org' >/dev/null
 "$root/install" git --check >/dev/null
+[[ $(git config user.name) == 'Default User' && $(git config user.email) == default@example.org ]]
+git init -q "$HOME/personal/test"
+[[ $(git -C "$HOME/personal/test" config user.email) == previous@example.org ]]
 [[ ! -L "$HOME/.config/dotfiles/git-work" && ! -e "$HOME/.bashrc" ]]
 [[ ! -e "$HOME/.local/bin/update_tags" && -x "$HOME/.local/bin/git-pub" ]]
 [[ $("$root/install" git bin --list | grep -c '/.local/bin/git-pub ->') == 1 ]]
 ln -s "$tmp/foreign" "$HOME/.config/dotfiles/git-work"
-"$root/install" git >/dev/null
+"$root/install" git </dev/null >/dev/null
 [[ $(readlink "$HOME/.config/dotfiles/git-work") == "$tmp/foreign" ]]
 
 git init -q

@@ -16,6 +16,10 @@ export HOME="$work/home" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/confi
 export PATH="$work/tools:/usr/bin:/bin"
 mkdir -p "$HOME/config/vimrc" "$HOME/bin" "$HOME/work/repo"
 cd "$work"
+exec </dev/null
+personal="$HOME/.config/dotfiles/git-personal"
+personal_name='Example "Dev" #1'
+personal_email=dev+personal@example.org
 install_config() { "$root/install" --no-plugins "$@" >/dev/null; }
 refuse() {
     if install_config "$@" 2>/dev/null; then
@@ -31,6 +35,44 @@ grep -Fq "$HOME/.config/dotfiles/rg.conf" "$work/paths"
 grep -Fq "$HOME/.tmux/plugins/" "$work/paths"
 grep -Fq zoxide "$work/paths"
 [[ ! -e "$HOME/.config" && ! -e "$HOME/.local" && ! -e "$HOME/.bashrc" ]]
+grep -Fq "$personal" "$work/paths"
+install_config git --dry-run
+refuse git --check
+refuse git <<< "$personal_name"
+refuse git <<< $'Dev\ninvalid'
+[[ ! -e "$personal" && ! -e "$HOME/.gitconfig" && ! -e "$HOME/.local" ]]
+grep -Fq "$HOME/.gitconfig-local" "$work/paths"
+# Missing identities are optional. Exercise all four choices in an isolated home.
+(
+    export HOME="$work/optional" GIT_CONFIG_NOSYSTEM=1
+    unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL EMAIL
+    personal="$HOME/.config/dotfiles/git-personal"
+    local_config="$HOME/.gitconfig-local"
+    mkdir -p "$HOME"
+    cd "$HOME"
+    install_config git <<< $'\n'
+    install_config git --check
+    install_config git
+    install_config git <<< $'Dev\n\nPersonal\n'
+    [[ ! -e "$personal" && ! -e "$local_config" ]]
+    git init -q "$HOME/dotfiles"
+    if git -C "$HOME/dotfiles" var GIT_AUTHOR_IDENT >/dev/null 2>&1; then exit 1; fi
+    git -C "$HOME/dotfiles" config user.name 'Repo User'
+    git -C "$HOME/dotfiles" config user.email repo@example.org
+    git -C "$HOME/dotfiles" var GIT_AUTHOR_IDENT | grep -qF 'Repo User <repo@example.org>'
+    git init -q "$HOME/personal/test"
+    install_config git <<< $'Work\nwork@example.org\n'
+    [[ ! -e "$personal" && $(stat -c %a "$local_config") == 600 ]]
+    [[ $(git config user.email) == work@example.org ]]
+    [[ $(git -C "$HOME/personal/test" config user.email) == work@example.org ]]
+    install_config git --check
+    install_config <<< $'Skipped\nskipped@example.org'
+    [[ ! -e "$personal" ]]
+    install_config git <<< $'Personal\npersonal@example.org'
+    [[ $(git config user.email) == work@example.org ]]
+    [[ $(git -C "$HOME/personal/test" config user.email) == personal@example.org ]]
+    [[ $(git -C "$HOME/dotfiles" config user.email) == repo@example.org ]]
+)
 # A migration may remove old dotfiles hooks only.
 cat > "$work/foreign" <<'EOF'
 # Keep this
@@ -50,38 +92,50 @@ ln -s "$root/bin/clean_mess" "$HOME/.local/bin/clean_mess"
 ln -s "$root/git/personal" "$HOME/.gitconfig-personal"
 mkdir -p "$HOME/.config/dotfiles"
 ln -s "$root/shell/autojump.sh" "$HOME/.config/dotfiles/autojump.sh"
-refuse --migrate
-[[ ! -e "$HOME/.gitconfig" && $(cat "$HOME/.vimrc") == keep ]]
+refuse --migrate <<< $'Dev\ndev@example.org'
+[[ ! -e "$personal" && ! -e "$HOME/.gitconfig" && $(cat "$HOME/.vimrc") == keep ]]
 mv "$HOME/.vimrc" "$HOME/config/vimrc/_vimrc"
 ln -s "$HOME/config/vimrc/_vimrc" "$HOME/.vimrc"
 ln -s "$HOME/config/utils/bin/relink" "$HOME/bin/relink"
 ln -s "$work/custom" "$HOME/bin/svndiff"
-refuse
+refuse <<< $'Dev\ndev@example.org'
 ln -s "$work/custom" "$HOME/.gitconfig"
-refuse --migrate
+refuse --migrate <<< $'Dev\ndev@example.org'
 unlink "$HOME/.gitconfig"
 install_config --migrate --dry-run
-[[ ! -e "$HOME/.gitconfig" && -L "$HOME/bin/relink" ]]
+[[ ! -e "$personal" && ! -e "$HOME/.gitconfig" && -L "$HOME/bin/relink" ]]
 [[ -L "$HOME/.config/dotfiles/autojump.sh" ]]
-"$root/install" --no-plugins --migrate > "$work/install-log"
-grep -Fq 'On a work machine, set user.name and user.email in ~/.gitconfig-local' "$work/install-log"
+printf '\n%s\n%s\n' "$personal_name" "$personal_email" |
+    "$root/install" --no-plugins --migrate > "$work/install-log"
+[[ $(stat -c %a "$personal") == 600 ]]
+[[ $(git config --file "$personal" user.name) == "$personal_name" ]]
+[[ $(git config --file "$personal" user.email) == "$personal_email" ]]
 [[ ! -e "$HOME/.gitconfig-local" && ! -L "$HOME/.gitconfig-personal" ]]
 for arg in --dry-run --list --check; do
     "$root/install" git "$arg" > "$work/install-log"
-    if grep -Fq '.gitconfig-local' "$work/install-log"; then exit 1; fi
 done
-personal="$HOME/.config/dotfiles/git-personal"
-mv "$personal" "$work/generated"
-echo keep > "$personal"
+mv "$personal" "$work/saved"
+install_config git --check
+ln -s "$work/saved" "$personal"
 refuse git
-[[ $(cat "$personal") == keep ]]
-mv "$work/generated" "$personal"
-echo '# stale' >> "$personal"
+unlink "$personal"
+git config --file "$personal" user.name 'Incomplete'
+refuse git
 refuse git --check
+[[ $(git config --file "$personal" user.name) == Incomplete ]]
+mv "$work/saved" "$personal"
+# A locally edited identity must survive checks and reinstalls.
+personal_name='Personal Example'
+git config --file "$personal" user.name "$personal_name"
+cp "$personal" "$work/saved"
 install_config git
 install_config git --check
-[[ $(git config --file "$HOME/.gitconfig" --no-includes user.name) == pright ]]
-[[ $(git config --file "$HOME/.gitconfig" --no-includes user.email) == pright.xj@gmail.com ]]
+cmp "$personal" "$work/saved"
+if git config --file "$HOME/.gitconfig" --no-includes --get-regexp '^user\.(name|email)$'; then exit 1; fi
+git init -q "$HOME/personal/sub"
+[[ $(git -C "$HOME/personal/sub" config user.name) == "$personal_name" ]]
+[[ $(git -C "$HOME/personal/sub" config user.email) == "$personal_email" ]]
+[[ -z $(git config user.name) && -z $(git config user.email) ]]
 install_config
 [[ ! -L "$HOME/.local/bin/clean_mess" ]]
 # A normal bin install migrates the old name, but never takes over a foreign link.
@@ -107,7 +161,7 @@ grep -q '^\[OK\].*ripgrep' "$work/report"
 [[ $(stat -c %a "$XDG_DATA_HOME/tmux/resurrect") == 700 ]]
 [[ $(grep -c 'dotfiles/bashrc' "$HOME/.bashrc") == 1 ]]
 grep -Fxq '# Keep this' "$HOME/.config/dotfiles"/bashrc.before.*
-[[ $(git config user.name) == pright ]]
+[[ -z $(git config user.name) ]]
 [[ $(git config alias.clsm) == 'clone --recurse-submodules' ]]
 [[ $(git config --bool fetch.prune) == true ]]
 # An external delta should be used as-is, including on upgrades.
@@ -122,17 +176,27 @@ install_config git
 if ! command -v delta >/dev/null; then
     [[ ! -L "$HOME/.config/dotfiles/git-delta" && -z $(git config core.pager) ]]
 fi
-printf '[user]\n  name = Work\n' > "$HOME/.gitconfig-local"
-"$root/install" git > "$work/install-log"
-grep -Fq 'Incomplete Git work identity' "$work/install-log"
-printf '  email = work@example.org\n' >> "$HOME/.gitconfig-local"
-"$root/install" git > "$work/install-log"
-if grep -Fq '.gitconfig-local' "$work/install-log"; then exit 1; fi
+# Host settings may already contain private URL mappings. Preserve them verbatim.
+local_config="$HOME/.gitconfig-local"
+printf '[user]\n  name = Work\n' > "$local_config"
+refuse git
+refuse git --check
+[[ $(git config --file "$local_config" user.name) == Work ]]
+printf '# host setting\n[url "ssh://example.org/"]\n  insteadOf = example:' > "$local_config"
+cp "$local_config" "$work/mappings"
+install_config git <<< ''
+cmp "$local_config" "$work/mappings"
+install_config git <<< $'Work\nwork@example.org'
+head -c "$(stat -c %s "$work/mappings")" "$local_config" | cmp - "$work/mappings"
+[[ $(git config url.ssh://example.org/.insteadOf) == example: ]]
+cp "$local_config" "$work/with-identity"
+install_config git <<< $'Other\nother@example.org'
+cmp "$local_config" "$work/with-identity"
 for repo in project work/repo personal-stuff src/repo personal/sub dotfiles config/other \
             config/{gitconfig,tmuxconf,utils,vimrc}; do
     git init -q "$HOME/$repo"
     case $repo in
-        personal/*|dotfiles) name=pright; email=pright.xj@gmail.com ;;
+        personal/*|dotfiles) name=$personal_name; email=$personal_email ;;
         *) name=Work; email=work@example.org ;;
     esac
     [[ $(git -C "$HOME/$repo" config user.name) == "$name" ]]

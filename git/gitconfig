@@ -1,6 +1,5 @@
 [user]
-	name = pright
-	email = pright.xj@gmail.com
+	useConfigOnly = true
 [fetch]
 	prune = true
 [branch]
