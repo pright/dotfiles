@@ -1,6 +1,15 @@
 # dotfiles
 
+[English](README.en.md) · 简体中文
+
 Linux 下的 [Vim](vim/README.md)、[tmux](tmux/README.md)、Git 和 Bash 配置。建议克隆到 `~/dotfiles`。
+
+```sh
+git clone https://github.com/pright/dotfiles.git ~/dotfiles
+cd ~/dotfiles
+```
+
+安装 Git 模块前，请把 [gitconfig](git/gitconfig) 中的 `[user]` 改为自己的姓名和邮箱。
 
 ```sh
 ./install --list                 # 所有安装路径，支持指定模块
@@ -63,10 +72,11 @@ Bash 中用 `z 关键词` 跳转，`zi` 用 fzf 交互选择。记录保留在�
 
 ## 工程工具
 
-- `update_compdb` 在源码根目录检查并复用编译数据库，支持内核、已配置的 CMake 工程、普通 Makefile 的 `make -Bn` 预演和显式 Bear 构建。用 `--check` 只读检查，其他构建目录用 `--build-dir` 指定。见 [Vim 的编译数据库说明](vim/README.md#准备编译数据库)。
-- `update_tags` 在工程根目录生成索引。需要 Python 3 和 Universal Ctags，可选 cscope。`.skipdirs` 每行一个相对目录。含空格的路径只进 ctags。
+- `update_compdb`（默认 `-g` / `--generate`）在源码根目录复用或生成编译数据库，支持内核、已配置的 CMake 工程和 Makefile 预演。`--check` 只读检查格式和位置，不验证源文件覆盖率。其他构建目录用 `--build-dir` 指定。
+- `update_compdb --bear` 用 Bear 记录实际的 `make -B -j2` 全量构建。用 `update_compdb -- ./build.sh` 记录自定义构建。要更新已有数据库，可运行 `update_compdb -f` 或 `update_compdb --bear -j4 -f`，结果校验通过后才替换原文件。见 [Vim 的编译数据库说明](vim/README.md#准备编译数据库)。
+- `update_tags`（默认 `-i` / `--index`）在工程根目录生成索引。需要 Python 3 和 Universal Ctags，可选 cscope。`.skipdirs` 每行一个相对目录。含空格的路径只进 ctags。
 - `update_tags`、Vim 项目搜索和 fzf 默认跟随软链接，可能访问工程外目录。索引按真实路径去重。单次索引可用 `update_tags --no-follow`，统一关闭可在加载配置前设置 `export DOTFILES_FOLLOW_SYMLINKS=0`。
-- `update_tags --clean` 只清理当前目录的六个索引文件，跳过软链接和 Git 跟踪的文件。加 `--dry-run` 可预览。
+- `update_tags -n` 预览索引范围，`update_tags -cn` 预览清理列表，`update_tags -c` 执行清理。清理仅检查当前目录的六个索引文件，始终跳过软链接和 Git 跟踪的文件。
 
 ```sh
 ./tests/tmux-bin    # 离线测试 tmux 安装和升级
