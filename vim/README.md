@@ -49,19 +49,29 @@ let g:clangd_background_index = 1
 
 ```sh
 update_compdb --check           # 只读检查数据库格式和常规查找路径
-update_compdb                   # 复用已有数据库，缺少时尝试生成
+update_compdb                   # 默认 -g / --generate，复用已有数据库或生成新库
+update_compdb -f                # 重新生成，校验成功后替换旧数据库
 update_compdb --build-dir out   # 指定已有的构建目录，包括内核 O= 目录
+update_compdb --bear            # 用 Bear 记录实际构建，执行 make -B -j2
+update_compdb --bear -j4 -f     # 用 4 个并行任务重建并更新数据库
+update_compdb --bear -v         # 显示 Make 执行的命令
+update_compdb -- ./build.sh     # 用 Bear 记录自定义构建
 ```
 
-默认查找根目录和 `build/` 下的 `compile_commands.json`。若数据库在构建目录，普通模式会在源码根目录创建相对软链接。已有的数据库或链接不会被覆盖。遇到无效文件或路径冲突会停止。检查通过只说明数据库格式及位置符合预期，编译参数是否最新、是否覆盖目标文件仍需核对。若项目用 `.clangd` 指定了其他路径，以实际的 `clangd --check` 日志为准。
+默认查找根目录和 `build/` 下的 `compile_commands.json`。若数据库在构建目录，普通模式会在源码根目录创建相对软链接。`--check` 只验证格式和位置，编译参数是否最新、是否覆盖目标文件仍需核对。若项目用 `.clangd` 指定了其他路径，以实际的 `clangd --check` 日志为准。
+
+编译参数或构建范围变化后，用 `-f`（`--force`）重新生成。Make 预演、内核脚本和 Bear 的结果先写入临时目录，校验通过后原子替换旧文件，不生成备份。构建失败、结果为空或格式无效时保留原文件。`-f` 与 `--check` 不能同时使用。
+
+若根目录是软链接，或已有数据库位于独立构建目录，请显式指定目标，例如 `update_compdb --build-dir out -f`。工具会保留指向该数据库的根目录链接，拒绝替换软链接本身、硬链接或 CMake 管理的已有数据库。CMake 工程请通过原构建系统更新。
 
 - **CMake** 复用已有 `CMakeCache.txt`，缺少数据库时重新配置并开启导出，不调用构建目标。新工程先按实际工具链配置，例如 `cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`。
 - **Linux 内核** 读取已有的 `.o.cmd`，调用项目的 `scripts/clang-tools/gen_compile_commands.py`。在单独的输出目录构建时请传入相同的 `--build-dir`。只编译过部分模块时，数据库也只覆盖相应部分。
-- **普通 Makefile** 在工程根目录或 `--build-dir` 指定的目录运行 `make -Bn`，从默认目标的编译命令生成数据库，包含已是最新的目标。支持直接调用 GCC、Clang 及常见的交叉编译器，一条命令中的多个源文件会分别记录。不需要 Bear。只在可信工程使用，GNU Make 预演时仍可能执行 `$(shell ...)`、递归 make 或以 `+` 开头的命令。
-- **复杂构建** 递归工程、构建脚本、响应文件等可能无法可靠解析。解析失败时不会发布部分数据库。需要实际编译时用 `update_compdb -- make -j2` 或 `update_compdb -- ./build.sh`。只有显式传入命令才会通过 Bear 在当前目录启动构建，记录这次实际发生的编译。缺少 Bear、已有数据库或传入 `--check` 时不会启动该命令。
+- **普通 Makefile** 在工程根目录或 `--build-dir` 指定的目录运行 `make -Bn`，从默认目标的编译命令生成数据库，包含已是最新的目标。支持直接调用 GCC、Clang 及常见的交叉编译器，一条命令中的多个源文件会分别记录。汇编文件 `.s` 和 `.S` 也会收录，预处理、链接、`size` 和 `objcopy` 步骤会跳过。不需要 Bear。只在可信工程使用，GNU Make 预演时仍可能执行 `$(shell ...)`、递归 make 或以 `+` 开头的命令。
+- **Bear 全量构建** 预演无法处理递归构建或响应文件时，可用 `--bear` 强制 GNU Make 重建默认目标。默认用 `make -s` 隐藏命令回显，保留编译器的警告和错误。加 `-v` 或 `--verbose` 可查看命令。指定 `--build-dir out` 时在 `out` 中运行 Make。若已有数据库，必须加 `-f` 才会启动构建。
+- **Bear 自定义构建** 脚本的 `-j` 和 `-v` 只适用于 `--bear`。`--` 后的命令始终在当前目录原样执行。例如 `update_compdb -- make -j4` 的 `-j4` 由 Make 处理，只记录这次实际编译的文件，目标均已是最新时可能没有任何记录。构建失败或捕获结果为空时不会发布数据库。
 - **只有源码** 可在工程根目录手写 `compile_flags.txt`，每行一个参数，例如 `-Iinclude` 和 `-DMY_FEATURE=1`。工具会识别已有的非空参数文件，避免猜测编译选项。它无法列出整个工程的编译单元，跨文件定义和引用仍可能不全。
 
-编译参数或构建范围变更后，请通过原构建系统更新数据库。脚本会复用已存在的有效数据库。对于只读工程，也可在项目配置中用 `CompileFlags.CompilationDatabase` 指向实际位置。clangd 默认只允许查询 `/usr/bin/` 下的 cc、c++、gcc 和 g++。交叉编译需要核对工具链和可信的编译器路径。
+对于只读工程，也可在项目配置中用 `CompileFlags.CompilationDatabase` 指向实际位置。clangd 默认只允许查询 `/usr/bin/` 下的 cc、c++、gcc 和 g++。交叉编译需要核对工具链和可信的编译器路径。
 
 ### Linux 内核和大型工程
 

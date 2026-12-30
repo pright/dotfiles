@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Find or prepare compile_commands.json from the project root.
-Default mode may run project scripts or make -Bn. Use --check for read-only inspection."""
+"""Run from the source root to reuse or generate compile_commands.json.
+Generation may run project scripts. Use --check for read-only inspection."""
 import argparse
 import json
 import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -29,7 +30,20 @@ UPDATE_FILE = re.compile(
 SKIP_VALUE = {'-o', '-MF', '-MT', '-MQ', '-MJ', '-L', '-l', '-Xlinker'}
 KEEP_VALUE = {'-I', '-D', '-U', '-include', '-imacros', '-isystem', '-iquote', '-idirafter',
               '-isysroot', '--sysroot', '-target', '--target', '-B', '-Xclang', '-std'}
-BEAR_HINT = 'For complex builds use Bear explicitly, e.g. update_compdb -- make -j2.'
+
+
+def display(path):
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def bear_hint(build, jobs=None):
+    options = f' --build-dir {shlex.quote(display(build))}' if build != ROOT else ''
+    parallel = f' -j{jobs}' if jobs else ''
+    force = ' -f' if os.path.lexists(build / NAME) else ''
+    return f'For a real GNU Make rebuild with Bear, run update_compdb{options} --bear{parallel}{force}.'
 
 
 def valid_entry(entry):
@@ -45,15 +59,27 @@ def valid_entry(entry):
     return isinstance(entry.get('command'), str) and bool(entry['command'].strip())
 
 
-def validate(path):
+def validate(path, *, bear_command=None, generated=False):
     """Check the compilation database format without executing any commands."""
-    with path.open(encoding='utf-8') as stream:
-        entries = json.load(stream)
+    label = 'generated database' if generated else display(path)
+    try:
+        with path.open(encoding='utf-8') as stream:
+            entries = json.load(stream)
+    except json.JSONDecodeError as error:
+        raise ValueError(f'Invalid JSON in {label} at line {error.lineno}, column {error.colno}.')
+    if bear_command and entries == []:
+        hint = 'Check that the build ran a compiler supported by Bear.'
+        # Only suggest the shortcut when it preserves the original build target.
+        if bear_command[0] == 'make':
+            match = re.fullmatch(r'(?:-j\s*|--jobs[= ])([1-9]\d*)', ' '.join(bear_command[1:]))
+            if len(bear_command) == 1 or match:
+                hint = 'Targets may already be up to date. ' + bear_hint(ROOT, match[1] if match else None)
+        raise ValueError(f'Bear captured no compile commands. {hint}')
     if not isinstance(entries, list) or not entries:
-        sys.exit(f'{path} must contain a nonempty JSON array of compile commands.')
+        raise ValueError(f'Expected a nonempty array of compile commands in {label}.')
     for number, entry in enumerate(entries, 1):
         if not valid_entry(entry):
-            sys.exit(f'Invalid entry {number} in {path}. Check directory, file and command/arguments.')
+            raise ValueError(f'Invalid entry {number} in {label}. Check directory, file and command/arguments.')
     return len(entries)
 
 
@@ -119,51 +145,113 @@ def make_database(build, output):
     # -B includes up-to-date targets. GNU Make can still expand $(shell ...) and run
     # recursive recipes with -n, so this path is never used by --check.
     if not shutil.which('make'):
-        sys.exit('Makefile found but make is not installed.')
+        raise ValueError('Makefile found but make is not installed.')
+    hint = bear_hint(build)
     plan = subprocess.run(['make', '-Bn', '--no-print-directory'], cwd=build,
                           stdout=subprocess.PIPE, text=True, check=False)
     if plan.returncode:
-        sys.exit(f'Make dry run failed. {BEAR_HINT}')
+        raise ValueError(f'Could not read build commands from the Makefile (make -Bn failed). {hint}')
     entries = []
     for number, line in enumerate(plan.stdout.replace('\\\n', ' ').splitlines(), 1):
         try:
             entries.extend(compile_entries(line, build))
         except ValueError as error:
-            sys.exit(f'Cannot parse make output line {number} ({error}). {BEAR_HINT}')
+            raise ValueError(f'Cannot parse make output line {number} ({error}). {hint}')
     if not entries:
-        sys.exit(f'No C/C++ compilation found in make output. {BEAR_HINT}')
+        raise ValueError(f'No compilation found in make output. {hint}')
     output.write_text(json.dumps(entries, indent=2) + '\n', encoding='utf-8')
 
 
-def capture(build, command):
-    """Publish only validated output, without replacing a file or symlink."""
+def replacement_target(db, explicit_build):
+    """Check an existing destination before running any build command."""
+    if db != DATABASE and not explicit_build:
+        sys.exit(f'Found {display(db)}. Specify --build-dir explicitly to regenerate it.')
+    previous = db.lstat()
+    if stat.S_ISLNK(previous.st_mode):
+        sys.exit(f'{display(db)} is a symlink. Specify --build-dir with the actual database directory.')
+    if not stat.S_ISREG(previous.st_mode) or previous.st_nlink != 1:
+        sys.exit(f'Refusing to replace {display(db)} (special file or hard link).')
+    if (db.parent / 'CMakeCache.txt').is_file():
+        sys.exit(f'CMake manages {display(db)}. Regenerate it with CMake.')
+    return previous
+
+
+def unchanged(db, previous):
+    try:
+        current = db.lstat()
+    except OSError:
+        return False
+    return os.path.samestat(previous, current) and previous.st_ctime_ns == current.st_ctime_ns
+
+
+def capture(build, command, previous, *, rebuild=False):
+    """Stage on the destination filesystem and publish only validated output."""
+    db = build / NAME
     with tempfile.TemporaryDirectory(dir=build, prefix='.update_compdb-') as tmp:
         output = Path(tmp) / NAME
         if command:
             if not shutil.which('bear'):
-                sys.exit('Bear is not installed. No build was started.')
-            subprocess.run(['bear', '--output', str(output), '--', *command], check=True)
+                raise ValueError('Bear is not installed. No build was started. On Ubuntu, run sudo apt install bear.')
+            if rebuild:
+                where = f' in {display(build)}' if build != ROOT else ''
+                print(f'Running {" ".join(command)} with Bear{where}...', file=sys.stderr)
+            result = subprocess.run(['bear', '--output', str(output), '--', *command],
+                                    cwd=build if rebuild else ROOT)
+            if result.returncode:
+                raise ValueError(f'Bear or the build failed (exit {result.returncode}).')
         elif KERNEL.is_file():
-            subprocess.run([sys.executable, str(KERNEL), '-d', str(build), '-o', str(output)], check=True)
+            result = subprocess.run([sys.executable, str(KERNEL), '-d', str(build), '-o', str(output)])
+            if result.returncode:
+                raise ValueError(f'Kernel database generation failed (exit {result.returncode}).')
         else:
             make_database(build, output)
-        count = validate(output)
-        os.link(output, build / NAME)
+        if not output.is_file() or output.is_symlink():
+            raise ValueError('Expected a regular file from the compilation database generator.')
+        count = validate(output, bear_command=command, generated=True)
+        if previous is None:
+            os.link(output, db)
+        else:
+            if not unchanged(db, previous):
+                raise ValueError(f'{display(db)} changed during generation. Refusing to overwrite it.')
+            output.chmod(previous.st_mode & 0o777)
+            os.replace(output, db)
         return count
 
 
 def check_flags():
     if not FLAGS.read_text(encoding='utf-8').strip():
-        sys.exit(f'{FLAGS} is empty.')
-    print(f'Found {FLAGS} for parsing only. No project-wide compilation database.')
+        sys.exit(f'{FLAGS.name} is empty.')
+    print(f'Using {FLAGS.name} for parsing only. No project-wide compilation database.')
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description=__doc__,
-        epilog='To run a real build with Bear, pass the command after -- (e.g. update_compdb -- make -j2).')
-    parser.add_argument('--check', action='store_true', help='inspect only, without writing or building')
-    parser.add_argument('--build-dir', type=Path, help='existing build directory, e.g. out/debug')
+        usage=('%(prog)s [-h] [--build-dir DIR] [-g] [-f]\n'
+               '       %(prog)s [--build-dir DIR] --check\n'
+               '       %(prog)s [--build-dir DIR] [-f] --bear [-j N] [-v]\n'
+               '       %(prog)s [--build-dir DIR] [-f] -- COMMAND [ARGS ...]'),
+        description=__doc__, allow_abbrev=False,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""After --, Bear runs the given command in the current directory and records
+only the files compiled during that run.
+
+Examples
+  update_compdb --build-dir out  Use a separate build directory
+  update_compdb --bear -j4 -f    Refresh with a full four-job build
+  update_compdb -- make -j4      Let Make skip up-to-date targets
+  update_compdb -- ./build.sh    Capture a custom build""")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('-g', '--generate', action='store_true',
+                      help='reuse the database or generate it if missing (default)')
+    mode.add_argument('--check', action='store_true', help='check database location and format without writing')
+    mode.add_argument('--bear', action='store_true', help='run make -B and capture compiler commands with Bear')
+    parser.add_argument('-f', '--force', action='store_true',
+                        help='regenerate and replace only after validation')
+    parser.add_argument('--build-dir', type=Path, metavar='DIR',
+                        help='use DIR for the database and run make there with --bear')
+    bear = parser.add_argument_group('Full rebuild (--bear only)')
+    bear.add_argument('-j', '--jobs', type=int, metavar='N', help='set parallel jobs (default 2)')
+    bear.add_argument('-v', '--verbose', action='store_true', help='show each Make command')
     options = sys.argv[1:]
     command = []
     if '--' in options:
@@ -172,8 +260,20 @@ def main():
         if not command:
             parser.error('provide a build command after --')
     args = parser.parse_args(options)
-    if args.check and command:
-        parser.error('--check cannot run a build command')
+    if args.check and args.force:
+        parser.error('--check cannot be used with --force')
+    if command and (args.generate or args.check or args.bear):
+        parser.error('a custom build after -- cannot be combined with --generate, --check or --bear')
+    if args.jobs is not None and not args.bear:
+        parser.error('-j requires --bear, e.g. update_compdb --bear -j4')
+    if args.jobs is not None and args.jobs < 1:
+        parser.error('-j requires a positive job count')
+    if args.verbose and not args.bear:
+        parser.error('-v requires --bear')
+    if args.bear:
+        command = ['make', '-B', f'-j{args.jobs or 2}']
+        if not args.verbose:
+            command.append('-s')
 
     if args.build_dir:
         build = args.build_dir.resolve(strict=True)
@@ -187,45 +287,72 @@ def main():
     else:
         build = ROOT
     db = build / NAME
-    if os.path.lexists(DATABASE):
-        if db != DATABASE and (not db.exists() or not DATABASE.samefile(db)):
-            sys.exit(f'{DATABASE} already exists and points elsewhere. Left unchanged.')
-        db = DATABASE
-    if os.path.lexists(db):
-        count = validate(db)
+    root_exists = os.path.lexists(DATABASE)
+    if root_exists and db != DATABASE:
+        if not db.exists() or not DATABASE.samefile(db):
+            sys.exit(f'{NAME} already exists and points elsewhere. Left unchanged.')
+    exists = os.path.lexists(db)
+    previous = replacement_target(db, args.build_dir) if exists and args.force else None
+    method = count = None
+    if exists and not args.force:
         if command:
-            sys.exit(f'{db} already exists. Refusing to replace it or start a build.')
+            sys.exit(f'{display(db)} already exists. No build was started. Use --force to regenerate it.')
+        count = validate(db)
     elif args.check:
         if not args.build_dir and FLAGS.is_file():
             return check_flags()
-        sys.exit(f'No {db}. Use --build-dir for a separate build directory.')
+        sys.exit(f'No {display(db)}. Use --build-dir for a separate build directory.')
     elif command:
-        count = capture(build, command)
+        method = 'Bear'
+        if args.bear:
+            if not any((build / name).is_file() for name in MAKEFILES):
+                sys.exit(f'No Makefile in {display(build)}. Use --build-dir or specify a command after --.')
+            if not shutil.which('make'):
+                sys.exit('Make is not installed. No build was started.')
     elif KERNEL.is_file():
         if not any(build.rglob('.*.o.cmd')):
             sys.exit('No kernel .o.cmd files found. Specify the existing O= directory with --build-dir.')
-        count = capture(build, [])
+        method = 'kernel'
     elif (build / 'CMakeCache.txt').is_file() and (ROOT / 'CMakeLists.txt').is_file():
+        method = 'CMake'
         subprocess.run(['cmake', '-S', str(ROOT), '-B', str(build),
                         '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON'], check=True)
         count = validate(db)
     elif any((build / name).is_file() for name in MAKEFILES):
-        count = capture(build, [])
-    elif not args.build_dir and FLAGS.is_file():
+        method = 'Makefile'
+    elif not args.force and not args.build_dir and FLAGS.is_file():
         return check_flags()
     else:
         sys.exit('No compilation database or configured build found. Specify --build-dir, '
                  'configure CMake, or use update_compdb -- <build command> with Bear. '
                  'For standalone sources, consider compile_flags.txt.')
 
-    print(f'{db}: {count} compile commands')
-    if db != DATABASE:
+    if count is None:
+        try:
+            count = capture(build, command, previous, rebuild=args.bear)
+        except (OSError, ValueError) as error:
+            if previous and unchanged(db, previous):
+                sys.exit(f'{error}\nKept existing {display(db)}.')
+            raise
+
+    linked = False
+    if db != DATABASE and not root_exists:
         if args.check:
             if not (ROOT / 'build' / NAME).exists() or not db.samefile(ROOT / 'build' / NAME):
-                sys.exit(f'No root link. Run update_compdb --build-dir "{build}" to create one.')
+                sys.exit(f'No root link. Run update_compdb --build-dir {shlex.quote(display(build))} to create one.')
         else:
             DATABASE.symlink_to(os.path.relpath(db, ROOT))
-            print(f'Linked {DATABASE} -> {db}')
+            linked = True
+
+    action = 'Checked' if args.check else 'Reused'
+    if method:
+        action = 'Updated' if previous else 'Generated'
+    details = f'{count} command{"s" if count != 1 else ""}'
+    if method:
+        details += f', {method}'
+    print(f'{action} {display(db)} ({details})')
+    if linked:
+        print(f'Linked {NAME} -> {display(db)}')
 
 
 if __name__ == '__main__':

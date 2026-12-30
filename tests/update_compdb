@@ -15,6 +15,8 @@ refuse() {
 mkdir -p "$work/project/out dir" "$work/stub"
 cd "$work/project"
 refuse --check
+refuse --check -f
+refuse --check --force --build-dir .
 refuse make
 refuse --check -- make
 refuse --
@@ -28,7 +30,9 @@ refuse --build-dir 'out dir'
 mv compile_commands.json invalid.json
 refuse --check --build-dir 'out dir'
 [[ ! -e compile_commands.json ]]
-"$tool" --build-dir 'out dir'
+"$tool" --build-dir 'out dir' > "$work/log"
+grep -Fxq 'Reused out dir/compile_commands.json (1 command)' "$work/log"
+grep -Fxq 'Linked compile_commands.json -> out dir/compile_commands.json' "$work/log"
 [[ compile_commands.json -ef 'out dir/compile_commands.json' ]]
 "$tool" --check
 "$tool" --build-dir 'out dir'
@@ -52,6 +56,9 @@ refuse --check --build-dir out
 "$tool" --build-dir out
 "$tool" --check
 [[ compile_commands.json -ef out/compile_commands.json ]]
+refuse -f
+"$tool" -f --build-dir out
+[[ -L compile_commands.json && compile_commands.json -ef out/compile_commands.json ]]
 
 mkdir -p "$work/standalone"
 cd "$work/standalone"
@@ -72,7 +79,10 @@ all:
 MAKE
     "$tool" --check | grep -q compile_flags.txt
     [[ ! -e compile_commands.json ]]
-    "$tool"
+    [[ $("$tool") == 'Generated compile_commands.json (2 commands, Makefile)' ]]
+    mv compile_commands.json automatic.json
+    [[ $("$tool" --generate) == 'Generated compile_commands.json (2 commands, Makefile)' ]]
+    cmp automatic.json compile_commands.json
     [[ ! -e demo ]]
     python3 - <<'PY'
 import json, os
@@ -82,10 +92,20 @@ for entry in entries:
     assert entry['directory'] == os.getcwd()
     assert entry['arguments'][1:] == ['-O2', '-Wall', '-Iinclude dir', '-DNAME=a b', '-c', entry['file']]
 PY
+    chmod 600 compile_commands.json
+    old_inode=$(stat -c %i compile_commands.json)
+    sed -i 's/-O2/-O3/' Makefile
+    [[ $("$tool" -f) == 'Updated compile_commands.json (2 commands, Makefile)' ]]
+    grep -q -- '-O3' compile_commands.json
+    [[ $(stat -c %i compile_commands.json) != "$old_inode" ]]
+    [[ $(stat -c %a compile_commands.json) == 600 && ! -e compile_commands.json.bak ]]
     sha256sum compile_commands.json > "$work/old"
     echo '$(error Should not run when a database exists)' > Makefile
-    "$tool"
-    "$tool" --check
+    [[ $("$tool") == 'Reused compile_commands.json (2 commands)' ]]
+    [[ $("$tool" -g) == 'Reused compile_commands.json (2 commands)' ]]
+    [[ $("$tool" --check) == 'Checked compile_commands.json (2 commands)' ]]
+    refuse --force
+    grep -Fxq 'Kept existing compile_commands.json.' "$work/log"
     sha256sum -c "$work/old"
 
     mkdir -p "$work/cpp/out dir"
@@ -158,6 +178,7 @@ MAKE
     [[ ! -e make-was-read ]]
     refuse
     grep -q Bear "$work/log"
+    grep -q -- 'update_compdb --bear' "$work/log"
     [[ ! -e main.o && ! -e compile_commands.json ]]
     for recipe in 'printf file > opts && cc -c other.c' \
                   'if cmp -s a b; then rm -f a; else cc -c other.c; fi' \
@@ -181,19 +202,126 @@ echo '$(error Explicit Bear commands must bypass make discovery)' > Makefile
 cat > "$work/stub/bear" <<'SH'
 #!/bin/sh
 set -eu
-test "$1" = --output && test "$3" = -- && test "$4" = make && test "$5" = 'target name' || exit 3
+test "$1" = --output && test "$3" = -- && test "$4" = make || exit 3
+(shift 3; printf '%s\n' "$PWD" "$@") > "$BEAR_LOG"
+if [ "${BEAR_EMPTY:-0}" = 1 ]; then
+    echo '[]' > "$2"
+    exit 0
+fi
+if [ "${BEAR_INVALID:-0}" = 1 ]; then
+    echo '[{}]' > "$2"
+    exit 0
+fi
+if [ "${BEAR_CONFLICT:-0}" = 1 ]; then
+    echo 'concurrent writer' > compile_commands.json
+fi
 echo '[{"directory":"/tmp","file":"demo.c","arguments":["cc","demo.c"]}]' > "$2"
 exit "${BEAR_EXIT:-0}"
 SH
 chmod +x "$work/stub/bear"
 export PATH="$work/stub:$PATH"
+export BEAR_LOG="$work/bear-invocation"
+refuse -g --check
+refuse --generate --bear
+refuse -g -- make
+refuse --check --bear
+refuse --bear -- make
+refuse --bear -j0
+refuse --bear -j -1
+refuse -j4
+grep -Fq -- '-j requires --bear' "$work/log"
+refuse -v
+grep -Fq -- '-v requires --bear' "$work/log"
+"$tool" --help > "$work/help"
+grep -Fq -- '-g, --generate' "$work/help"
+grep -Fq -- '--bear [-j N] [-v]' "$work/help"
+grep -Fq -- 'update_compdb -- make -j4' "$work/help"
+grep -Fq -- 'update_compdb -- ./build.sh' "$work/help"
+[[ ! -e "$BEAR_LOG" ]]
 BEAR_EXIT=1 refuse -- make 'target name'
+grep -q 'build failed' "$work/log"
+[[ ! -e compile_commands.json ]]
+BEAR_EMPTY=1 refuse -- make 'target name'
+grep -q 'Bear captured no compile commands' "$work/log"
+if grep -q -- '--bear' "$work/log"; then exit 1; fi
+BEAR_EMPTY=1 refuse -- make -j4
+grep -q -- 'update_compdb --bear -j4' "$work/log"
+printf '%s\n' "$PWD" make -j4 | cmp - "$BEAR_LOG"
 [[ ! -e compile_commands.json ]]
 "$tool" -- make 'target name'
+printf '%s\n' "$PWD" make 'target name' | cmp - "$BEAR_LOG"
 "$tool" --check
 sha256sum compile_commands.json > "$work/sum"
+unlink "$BEAR_LOG"
 refuse -- make 'target name'
+refuse --bear
+[[ ! -e "$BEAR_LOG" ]]
 sha256sum -c "$work/sum"
+
+mkdir -p "$work/full/out dir"
+cd "$work/full"
+refuse --bear
+[[ ! -e "$BEAR_LOG" ]]
+touch Makefile 'out dir/Makefile'
+BEAR_EMPTY=1 refuse --bear
+grep -q 'Bear captured no compile commands' "$work/log"
+if grep -q -- 'run update_compdb --bear' "$work/log"; then exit 1; fi
+[[ ! -e compile_commands.json ]]
+"$tool" --bear > "$work/summary" 2> "$work/progress"
+grep -Fxq 'Running make -B -j2 -s with Bear...' "$work/progress"
+grep -Fxq 'Generated compile_commands.json (1 command, Bear)' "$work/summary"
+printf '%s\n' "$PWD" make -B -j2 -s | cmp - "$BEAR_LOG"
+sha256sum compile_commands.json > "$work/original"
+old_inode=$(stat -c %i compile_commands.json)
+BEAR_EMPTY=1 refuse -f -- make -j4
+grep -q -- 'update_compdb --bear -j4 -f' "$work/log"
+BEAR_EXIT=1 refuse --bear -f
+BEAR_INVALID=1 refuse --bear -f
+grep -Fq 'Invalid entry 1 in generated database' "$work/log"
+grep -Fxq 'Kept existing compile_commands.json.' "$work/log"
+if grep -Fq '.update_compdb-' "$work/log"; then exit 1; fi
+sha256sum -c "$work/original"
+[[ $(stat -c %i compile_commands.json) == "$old_inode" ]]
+BEAR_CONFLICT=1 refuse --force --bear
+if grep -Fq 'Kept existing' "$work/log"; then exit 1; fi
+grep -q 'concurrent writer' compile_commands.json
+"$tool" --bear -j4 --force -v
+printf '%s\n' "$PWD" make -B -j4 | cmp - "$BEAR_LOG"
+"$tool" --check
+"$tool" -f -- make 'target name'
+printf '%s\n' "$PWD" make 'target name' | cmp - "$BEAR_LOG"
+[[ ! -e compile_commands.json.bak ]]
+mv compile_commands.json first.json
+"$tool" --bear -j4 --build-dir 'out dir'
+printf '%s\n' "$PWD/out dir" make -B -j4 -s | cmp - "$BEAR_LOG"
+[[ compile_commands.json -ef 'out dir/compile_commands.json' ]]
+unlink "$BEAR_LOG"
+refuse --bear -f
+[[ ! -e "$BEAR_LOG" ]]
+link_inode=$(stat -c %i compile_commands.json)
+"$tool" -f --bear --build-dir 'out dir'
+[[ -L compile_commands.json && $(stat -c %i compile_commands.json) == "$link_inode" ]]
+[[ compile_commands.json -ef 'out dir/compile_commands.json' ]]
+
+mkdir -p "$work/guard/build"
+cd "$work/guard"
+touch Makefile build/Makefile
+cp ../full/first.json build/compile_commands.json
+sha256sum build/compile_commands.json > "$work/protected"
+unlink "$BEAR_LOG"
+refuse -f --bear
+ln -s missing compile_commands.json
+refuse --bear -f
+[[ -L compile_commands.json && ! -e missing ]]
+unlink compile_commands.json
+ln build/compile_commands.json compile_commands.json
+refuse --force --bear
+unlink compile_commands.json
+touch build/CMakeCache.txt
+refuse --force --bear --build-dir build
+grep -q CMake "$work/log"
+[[ ! -e "$BEAR_LOG" ]]
+sha256sum -c "$work/protected"
 
 if command -v cmake >/dev/null && command -v cc >/dev/null && command -v make >/dev/null; then
     mkdir "$work/cmake"
@@ -205,5 +333,8 @@ if command -v cmake >/dev/null && command -v cc >/dev/null && command -v make >/
     "$tool"
     "$tool" --check
     [[ compile_commands.json -ef build/compile_commands.json && ! -e build/demo ]]
+    sha256sum build/compile_commands.json > "$work/cmake-sum"
+    refuse -f --build-dir build
+    sha256sum -c "$work/cmake-sum"
 fi
 echo 'Compilation database tests passed.'
