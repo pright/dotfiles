@@ -1,5 +1,7 @@
 # Vim 配置
 
+[English](README.en.md) · 简体中文
+
 面向 Linux 终端下的 Vim 8.2 及以上版本。使用 vim-plug，保留 ctags 和 cscope。C/C++ 可以按机器启用 clangd，Python 使用 Jedi 和可选的 Ruff。
 
 ## 安装和升级

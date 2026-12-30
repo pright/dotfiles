@@ -2,7 +2,7 @@
 
 English · [简体中文](README.md)
 
-Linux configuration for [Vim](vim/README.md) (in Chinese), [tmux](tmux/README.md), Git and Bash. The recommended checkout location is `~/dotfiles`.
+Linux configuration for [Vim](vim/README.en.md), [tmux](tmux/README.md), Git and Bash. The recommended checkout location is `~/dotfiles`.
 
 ```sh
 git clone https://github.com/pright/dotfiles.git ~/dotfiles
@@ -73,7 +73,7 @@ In Bash, use `z keyword` to jump to a directory or `zi` to choose one with fzf. 
 ## Project tools
 
 - Run `update_compdb` at the source root. The default action (`-g`, `--generate`) reuses an existing compilation database or creates one from Linux kernel builds, configured CMake projects or Makefile dry runs. Use `--build-dir` for a separate build directory. The read-only `--check` verifies format and location only. It cannot tell whether all sources are covered.
-- `update_compdb --bear` captures a real `make -B -j2` rebuild with Bear. Use `update_compdb -- ./build.sh` to capture a custom build. To refresh an existing database, run `update_compdb -f` or `update_compdb --bear -j4 -f`. The tool validates the new database before replacing the old file. See the [Vim guide](vim/README.md#准备编译数据库) (in Chinese).
+- `update_compdb --bear` captures a real `make -B -j2` rebuild with Bear. Use `update_compdb -- ./build.sh` to capture a custom build. To refresh an existing database, run `update_compdb -f` or `update_compdb --bear -j4 -f`. The tool validates the new database before replacing the old file. See the [Vim guide](vim/README.en.md#prepare-a-compilation-database).
 - Run `update_tags` at the project root. The default action (`-i`, `--index`) builds indexes with Python 3, Universal Ctags and optionally cscope. Add one relative directory per line to `.skipdirs`. Only ctags indexes paths containing spaces.
 - `update_tags`, Vim project search and fzf follow symlinks by default, including links outside the project. Indexing deduplicates files by real path. Use `update_tags --no-follow` for one run or set `export DOTFILES_FOLLOW_SYMLINKS=0` before loading the configuration.
 - Use `update_tags -n` to preview indexing, `update_tags -cn` to list files that would be removed, and `update_tags -c` to clean up. Cleanup considers only the six index files in the current directory and always skips symlinks and Git-tracked files.
