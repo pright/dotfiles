@@ -5,12 +5,12 @@ config="$HOME/.config/dotfiles"
 fail() { echo "[FAIL] $*" >&2; exit 1; }
 usage() {
     echo 'Usage: ./install [--check|--list|--dry-run] [--migrate] [--no-plugins] [git vim tmux bin shell ...]'
-    echo '       ./install [--upgrade] [--check|--list|--dry-run] tools|rg|clangd|ruff|autojump|delta|tmux-bin'
-    echo 'Default: git vim tmux bin shell. tools includes rg, clangd, ruff, autojump and delta.'
+    echo '       ./install [--upgrade] [--check|--list|--dry-run] tools|rg|clangd|ruff|zoxide|delta|tmux-bin'
+    echo 'Default: git vim tmux bin shell. tools includes rg, clangd, ruff, zoxide and delta.'
     echo 'Use --list to show all destinations including optional tools, or specify modules.'
 }
 
-tools=(rg clangd ruff autojump delta)
+tools=(rg clangd ruff zoxide delta)
 declare -A modules=()
 migrate=false plugins=true mode=install upgrade=false
 for arg in "$@"; do
@@ -22,7 +22,7 @@ for arg in "$@"; do
         --no-plugins) plugins=false ;;
         --upgrade) upgrade=true ;;
         --help|-h) usage; exit 0 ;;
-        git|vim|tmux|tmux-bin|bin|shell|rg|clangd|ruff|autojump|delta) modules[$arg]=1 ;;
+        git|vim|tmux|tmux-bin|bin|shell|rg|clangd|ruff|zoxide|delta) modules[$arg]=1 ;;
         tools) for name in "${tools[@]}"; do modules[$name]=1; done ;;
         utils) modules[bin]=1 ;;  # Previous CLI name
         *) usage >&2; fail "Unknown option or module: $arg" ;;
@@ -154,12 +154,17 @@ if selected vim || selected bin || selected shell; then
     fi
 fi
 if selected shell; then
-    for name in env.sh bashrc promptline.sh autojump.sh; do link "shell/$name" ".config/dotfiles/$name"; done
+    for name in env.sh bashrc promptline.sh; do link "shell/$name" ".config/dotfiles/$name"; done
+    legacy="$config/autojump.sh"
+    if [[ -L $legacy && $(readlink -m "$legacy") == "$root/shell/autojump.sh" ]]; then
+        retired+=("$legacy")
+        if [[ $mode != list ]]; then echo "Obsolete link: $legacy"; fi
+    fi
     hook='[ -r "$HOME/.config/dotfiles/bashrc" ] && . "$HOME/.config/dotfiles/bashrc"'
     if [[ $mode == list ]]; then
         echo "[hook] $HOME/.bashrc (backup before change: $config/bashrc.before.*)"
         echo "[dir]  $HOME/.local/bin"
-        echo "[data] ${XDG_DATA_HOME:-$HOME/.local/share}/autojump/ (when used)"
+        echo "[data] ${_ZO_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/zoxide}/ (when used)"
     elif ! grep -Fxq "$hook" "$HOME/.bashrc" 2>/dev/null; then
         [[ ! -L "$HOME/.bashrc" && ( ! -e "$HOME/.bashrc" || -f "$HOME/.bashrc" ) ]] ||
             fail "Add this hook to your managed .bashrc: $hook"
@@ -233,8 +238,8 @@ if [[ $mode == install ]] && selected git; then
         echo 'Incomplete Git work identity. Set both user.name and user.email in ~/.gitconfig-local.'
     fi
 fi
-if [[ $mode == install ]] && selected autojump && [[ ! -f $config/autojump.sh ]]; then
-    echo 'Run ./install shell and open a new Bash session for j and jc.'
+if [[ $mode == install ]] && selected zoxide && [[ ! -f $config/bashrc ]]; then
+    echo 'Run ./install shell and open a new Bash session for z and zi.'
 fi
 if [[ $mode == install ]] && { selected shell || selected bin || $with_tools; }; then
     case ":$PATH:" in

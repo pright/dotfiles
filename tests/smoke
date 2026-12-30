@@ -29,7 +29,7 @@ grep -Fq "$HOME/.local/bin/update_compdb -> $root/bin/update_compdb" "$work/path
 grep -Fq "$HOME/.local/bin/update_tags -> $root/bin/update_tags" "$work/paths"
 grep -Fq "$HOME/.config/dotfiles/rg.conf" "$work/paths"
 grep -Fq "$HOME/.tmux/plugins/" "$work/paths"
-grep -Fq autojump "$work/paths"
+grep -Fq zoxide "$work/paths"
 [[ ! -e "$HOME/.config" && ! -e "$HOME/.local" && ! -e "$HOME/.bashrc" ]]
 # A migration may remove old dotfiles hooks only.
 cat > "$work/foreign" <<'EOF'
@@ -48,6 +48,8 @@ echo keep > "$HOME/.vimrc"
 mkdir -p "$HOME/.local/bin"
 ln -s "$root/bin/clean_mess" "$HOME/.local/bin/clean_mess"
 ln -s "$root/git/personal" "$HOME/.gitconfig-personal"
+mkdir -p "$HOME/.config/dotfiles"
+ln -s "$root/shell/autojump.sh" "$HOME/.config/dotfiles/autojump.sh"
 refuse --migrate
 [[ ! -e "$HOME/.gitconfig" && $(cat "$HOME/.vimrc") == keep ]]
 mv "$HOME/.vimrc" "$HOME/config/vimrc/_vimrc"
@@ -60,6 +62,7 @@ refuse --migrate
 unlink "$HOME/.gitconfig"
 install_config --migrate --dry-run
 [[ ! -e "$HOME/.gitconfig" && -L "$HOME/bin/relink" ]]
+[[ -L "$HOME/.config/dotfiles/autojump.sh" ]]
 "$root/install" --no-plugins --migrate > "$work/install-log"
 grep -Fq 'On a work machine, set user.name and user.email in ~/.gitconfig-local' "$work/install-log"
 [[ ! -e "$HOME/.gitconfig-local" && ! -L "$HOME/.gitconfig-personal" ]]
@@ -139,8 +142,35 @@ done
 [[ $(git config alias.wc) == 'log --raw --no-merges' ]]
 [[ $(git config user.name) == Work ]]
 [[ -z $(git config --get http.sslVerify) ]]
+# Only retire the old hook from this checkout.
+[[ ! -L "$HOME/.config/dotfiles/autojump.sh" ]]
+ln -s "$work/custom" "$HOME/.config/dotfiles/autojump.sh"
+install_config shell
+[[ $(readlink "$HOME/.config/dotfiles/autojump.sh") == "$work/custom" ]]
+
+# Use an external zoxide without replacing cd or reinitializing the shell.
+cat > "$work/tools/zoxide" <<'EOF'
+#!/bin/sh
+case "$*" in
+    --version) echo 'zoxide 0.11.0' ;;
+    'init bash') echo 'z() { :; }; zi() { :; }; echo init >> "$HOME/init.log"' ;;
+    *) exit 1 ;;
+esac
+EOF
+chmod +x "$work/tools/zoxide"
+install_config zoxide --upgrade
+install_config zoxide --check
+[[ ! -e "$HOME/.local/bin/zoxide" ]]
+bash --noprofile --norc -ic '
+    . "$HOME/.config/dotfiles/bashrc"
+    . "$HOME/.config/dotfiles/bashrc"
+    [[ $(type -t z) == function && $(type -t zi) == function && $(type -t cd) == builtin ]]
+' 2>"$work/bash.log" || { cat "$work/bash.log" >&2; exit 1; }
+[[ $(cat "$HOME/init.log") == init ]]
+
 # Test the dotfiles hook independently of unmanaged startup commands.
 . "$HOME/.config/dotfiles/bashrc"
+[[ $(cat "$HOME/init.log") == init ]]
 before=$PATH
 . "$HOME/.config/dotfiles/bashrc"
 [[ $PATH == "$before" && $FZF_DEFAULT_COMMAND == 'rg --follow --files' ]]

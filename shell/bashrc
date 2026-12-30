@@ -1,13 +1,8 @@
 . "$HOME/.config/dotfiles/env.sh"
 [[ $- == *i* ]] || return 0
 
-if ! type -t j >/dev/null; then
-    . "$HOME/.config/dotfiles/autojump.sh"
-    if _dotfiles_jump=$(autojump_init_file); then
-        . "$_dotfiles_jump"
-    fi
-    unset _dotfiles_jump
-    unset -f autojump_init_file
-fi
-
 . "$HOME/.config/dotfiles/promptline.sh"
+
+if command -v zoxide >/dev/null && ! type -t z >/dev/null && ! type -t zi >/dev/null; then
+    eval "$(zoxide init bash)"
+fi

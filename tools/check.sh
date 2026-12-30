@@ -45,11 +45,8 @@ if selected tmux || selected vim || selected shell; then
     if [[ -x "$HOME/.fzf/bin/fzf" ]]; then ok fzf "$HOME/.fzf/bin/fzf"
     else optional fzf 'installed by the Vim module'; fi
 fi
-if selected shell && ! selected autojump; then
-    . "$root/shell/autojump.sh"
-    if jump=$(autojump_init_file); then ok autojump "$jump"
-    elif command -v autojump >/dev/null; then warn autojump 'Bash integration script missing'
-    else warn autojump 'install with ./install autojump'; fi
+if selected shell && ! selected zoxide; then
+    optional zoxide 'install with ./install zoxide'
 fi
 if selected bin; then
     if command -v python3 >/dev/null; then ok Python "$(python3 --version | cut -d' ' -f2)"
@@ -66,8 +63,7 @@ if selected vim || selected bin || selected shell; then
 fi
 if $with_tools; then
     need curl sha256sum
-    if selected rg || selected delta || selected autojump || selected tmux-bin; then need tar gzip; fi
-    if selected autojump; then need python3; fi
+    if selected rg || selected delta || selected zoxide || selected tmux-bin; then need tar gzip; fi
     if selected clangd || selected ruff; then need unzip; fi
 fi
 (( missing == 0 )) || fail 'Install missing dependencies for these modules first.'

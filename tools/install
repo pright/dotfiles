@@ -92,10 +92,14 @@ case "$name:$arch" in
             package="delta-$version-$arch-unknown-linux-gnu"
         fi
         url="https://github.com/dandavison/delta/releases/download/$version/$package.tar.gz" ;;
-    autojump:*)
-        version=22.5.1
-        sha=765fabda130eb4df70d1c1e5bc172e1d18f8ec22c6b89ff98f1674335292e99f
-        url="https://deb.debian.org/debian/pool/main/a/autojump/autojump_${version}.orig.tar.gz" ;;
+    zoxide:x86_64|zoxide:aarch64)
+        version=0.11.0
+        if [[ $arch == x86_64 ]]; then
+            sha=566b8401ac2bf1bb8e3c7f823fc7061624b86ad330862ba99bcebd478dce19b0
+        else
+            sha=e45793bd38b9ef8aedfda080180a8e34a34ff09a66b0c01f4c610d7ef0ee1bf5
+        fi
+        url="https://github.com/ajeetdsouza/zoxide/releases/download/v$version/zoxide-$version-$arch-unknown-linux-musl.tar.gz" ;;
     rg:x86_64|rg:aarch64)
         version=16.0.0
         if [[ $arch == x86_64 ]]; then
@@ -144,14 +148,10 @@ case "$name" in
     tmux)
         mkdir -p "$stage/bin"
         tar -xzf "$archive" -C "$stage/bin" tmux ;;
-    autojump)
+    zoxide)
         mkdir -p "$stage/bin"
-        package="autojump-release-v$version"
-        tar -xzf "$archive" -C "$work" "$package/bin" "$package/LICENSE"
-        cp "$work/$package/LICENSE" "$stage/"
-        cp "$work/$package/bin/"{autojump.bash,autojump_*.py} "$stage/bin/"
-        sed '1c#!/usr/bin/env python3' "$work/$package/bin/autojump" > "$stage/bin/autojump"
-        chmod 755 "$stage/bin/autojump" ;;
+        tar -xzf "$archive" -C "$stage" zoxide LICENSE
+        mv "$stage/zoxide" "$stage/bin/" ;;
     delta)
         mkdir -p "$stage/bin"
         tar -xzf "$archive" -C "$work" "$package/delta" "$package/LICENSE"
