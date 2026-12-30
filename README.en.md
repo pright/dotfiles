@@ -2,7 +2,7 @@
 
 English · [简体中文](README.md)
 
-Linux configuration for [Vim](vim/README.en.md), [tmux](tmux/README.md), Git and Bash. The recommended checkout location is `~/dotfiles`.
+Linux configuration for [Vim](vim/README.en.md), [tmux](tmux/README.md), Git and Bash. Clone into any directory. The example uses `~/dotfiles`.
 
 ```sh
 git clone https://github.com/pright/dotfiles.git ~/dotfiles
@@ -29,7 +29,8 @@ Both `./install git` and `./install bin` install `~/.local/bin/git-pub`. The Git
 With `fetch.prune` enabled, Git removes stale references according to the remote's fetch refspec. For a repository with custom mappings, use `git config --local fetch.prune false` to opt out. If you rebase often, try `git config --local rerere.enabled true` to reuse recorded conflict resolutions.
 
 - `~/.gitconfig-local` holds the default identity for this machine and can also hold private URL mappings.
-- `~/.config/dotfiles/git-personal` optionally overrides the default for repositories under `~/dotfiles/` and `~/personal/`.
+- `~/.config/dotfiles/git-personal` optionally overrides the default for the installed dotfiles checkout, its linked worktrees and repositories under `~/personal/`.
+- `./install git` generates `~/.config/dotfiles/git-paths` from the location of the checkout containing the installer. This file holds only path matching rules. Run `./install git` once when upgrading an older installation. Use `./install git --check` to detect stale rules.
 
 Edit either file directly to change an identity. Run `git var GIT_AUTHOR_IDENT` inside a repository to verify the active identity. Git will not guess your identity. If you skip the default, you can set `user.name` and `user.email` with `git config --local` in repositories outside the personal scope.
 

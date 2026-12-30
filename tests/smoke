@@ -36,6 +36,7 @@ grep -Fq "$HOME/.tmux/plugins/" "$work/paths"
 grep -Fq zoxide "$work/paths"
 [[ ! -e "$HOME/.config" && ! -e "$HOME/.local" && ! -e "$HOME/.bashrc" ]]
 grep -Fq "$personal" "$work/paths"
+grep -Fq "$HOME/.config/dotfiles/git-paths" "$work/paths"
 install_config git --dry-run
 refuse git --check
 refuse git <<< "$personal_name"
@@ -72,6 +73,39 @@ grep -Fq "$HOME/.gitconfig-local" "$work/paths"
     [[ $(git config user.email) == work@example.org ]]
     [[ $(git -C "$HOME/personal/test" config user.email) == personal@example.org ]]
     [[ $(git -C "$HOME/dotfiles" config user.email) == repo@example.org ]]
+)
+# Resolve the checkout from outside it. Match literal paths and linked worktrees.
+(
+    export HOME="$work/custom-home" GIT_CONFIG_NOSYSTEM=1
+    checkout="$HOME/src/my configs [1]"
+    paths="$HOME/.config/dotfiles/git-paths"
+    git init -q "$checkout"
+    cp -a "$root"/{bin,git,install,tools} "$checkout/"
+    "$checkout/install" git >/dev/null <<< $'Default\ndefault@example.org\nPersonal\npersonal@example.org'
+    [[ $(readlink "$HOME/.gitconfig") == "$checkout/git/gitconfig" ]]
+    [[ $(git -C "$checkout/git" config user.email) == personal@example.org ]]
+    git init -q "$HOME/src/my configs 1"
+    [[ $(git -C "$HOME/src/my configs 1" config user.email) == default@example.org ]]
+    git init -q "$HOME/dotfiles"
+    [[ $(git -C "$HOME/dotfiles" config user.email) == default@example.org ]]
+    git -C "$checkout" commit -q --allow-empty -m initial
+    git -C "$checkout" worktree add -q --detach "$HOME/linked"
+    [[ $(git -C "$HOME/linked" config user.email) == personal@example.org ]]
+    cp "$paths" "$work/expected-paths"
+    echo '# stale' >> "$paths"
+    if "$checkout/install" git --check >/dev/null 2>&1; then exit 1; fi
+    "$checkout/install" git --dry-run | grep -Fx "Update $paths" >/dev/null
+    grep -Fxq '# stale' "$paths"
+    "$checkout/install" git >/dev/null
+    cmp "$paths" "$work/expected-paths"
+    "$checkout/install" git --check >/dev/null
+    [[ $(git -C "$checkout" config user.email) == personal@example.org ]]
+    echo '# user settings' > "$paths"
+    if "$checkout/install" git >/dev/null 2>&1; then exit 1; fi
+    [[ $(cat "$paths") == '# user settings' ]]
+    ln -sfn "$work/expected-paths" "$paths"
+    if "$checkout/install" git >/dev/null 2>&1; then exit 1; fi
+    [[ -L $paths ]]
 )
 # A migration may remove old dotfiles hooks only.
 cat > "$work/foreign" <<'EOF'
@@ -196,7 +230,7 @@ for repo in project work/repo personal-stuff src/repo personal/sub dotfiles conf
             config/{gitconfig,tmuxconf,utils,vimrc}; do
     git init -q "$HOME/$repo"
     case $repo in
-        personal/*|dotfiles) name=$personal_name; email=$personal_email ;;
+        personal/*) name=$personal_name; email=$personal_email ;;
         *) name=Work; email=work@example.org ;;
     esac
     [[ $(git -C "$HOME/$repo" config user.name) == "$name" ]]

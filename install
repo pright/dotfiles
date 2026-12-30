@@ -81,6 +81,7 @@ if selected git; then
     . "$root/git/identity.sh"
     check_identity Default "$HOME/.gitconfig-local"
     check_identity Personal "$config/git-personal"
+    check_git_paths
     legacy="$HOME/.gitconfig-personal"
     if [[ -L $legacy && $(readlink -m "$legacy") == "$root/git/personal" ]]; then
         retired+=("$legacy")
@@ -180,6 +181,7 @@ if [[ $mode == install ]] && selected git; then
             prompt_identity "$label" "${missing_identity[$label]}"
         fi
     done
+    if $update_git_paths; then write_git_paths; fi
 fi
 
 # Install selected tools before activating Git or running plugin installers.

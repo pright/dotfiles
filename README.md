@@ -2,7 +2,7 @@
 
 [English](README.en.md) · 简体中文
 
-Linux 下的 [Vim](vim/README.md)、[tmux](tmux/README.md)、Git 和 Bash 配置。建议克隆到 `~/dotfiles`。
+Linux 下的 [Vim](vim/README.md)、[tmux](tmux/README.md)、Git 和 Bash 配置。可克隆到任意目录，以下以 `~/dotfiles` 为例。
 
 ```sh
 git clone https://github.com/pright/dotfiles.git ~/dotfiles
@@ -29,7 +29,8 @@ cd ~/dotfiles
 默认启用 `fetch.prune`，按远程的 fetch 映射清理过期引用。使用自定义映射的仓库可按需执行 `git config --local fetch.prune false`。频繁 rebase 的仓库可单独试用 `git config --local rerere.enabled true`。
 
 - `~/.gitconfig-local` 保存本机默认身份，也可保存内部地址映射。
-- `~/.config/dotfiles/git-personal` 可选。仅在 `~/dotfiles/` 和 `~/personal/` 下的仓库中覆盖默认身份。
+- `~/.config/dotfiles/git-personal` 可选。仅在安装这套配置的 dotfiles 仓库及其关联工作树、`~/personal/` 下的仓库中覆盖默认身份。
+- `~/.config/dotfiles/git-paths` 由 `./install git` 根据安装脚本所在仓库的实际位置生成，只保存路径匹配规则。升级旧配置后运行一次 `./install git`。可用 `./install git --check` 检查规则是否过期。
 
 直接编辑对应文件即可修改身份。在仓库内运行 `git var GIT_AUTHOR_IDENT` 核对。Git 不自动推断身份，未配置默认身份时，个人范围以外的仓库可用 `git config --local` 设置 `user.name` 和 `user.email`。
 

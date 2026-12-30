@@ -54,7 +54,6 @@
 [include]
 	path = ~/.config/dotfiles/git-delta
 	path = ~/.gitconfig-local
-[includeIf "gitdir:~/dotfiles/"]
-	path = ~/.config/dotfiles/git-personal
+	path = ~/.config/dotfiles/git-paths
 [includeIf "gitdir:~/personal/"]
 	path = ~/.config/dotfiles/git-personal
