@@ -12,6 +12,9 @@ from pathlib import Path
 
 EXTENSIONS = {'.s', '.asm', '.c', '.cc', '.cpp', '.cxx', '.h', '.hh', '.hpp',
               '.hxx', '.inl', '.ipp', '.tpp', '.java', '.py', '.pyi'}
+# Linux assembly entry macros expand to labels only after preprocessing.
+ASM_ENTRY = (r'--regex-Asm=/^[[:space:]]*(ENTRY|_GLOBAL|SYM_(TYPED_FUNC|FUNC|CODE)_START(_[A-Z0-9_]+)?)'
+             r'[[:space:]]*\([[:space:]]*([[:alpha:]_.$][[:alnum:]_.$]*)[[:space:]]*\)/\4/f,function/')
 IGNORE = Path.home() / '.agignore'
 CTAGS_OUTPUTS = ['ctags.files', 'tags']
 CSCOPE_OUTPUTS = ['cscope.files', 'cscope.in.out', 'cscope.po.out', 'cscope.out']
@@ -113,7 +116,7 @@ def build(tmp, files):
         '-I', '__attribute_format_strfmon__,__attribute_malloc__,__attribute_noinline__',
         '-I', '__attribute_const__,__attribute_pure__,__attribute_used__',
         '-I', '__attribute_warn_unused_result__,__wur,__THROW,__THROWNL,__nonnull+',
-        '--c++-kinds=+p', '--fields=+iaS', '--extras=+q',
+        '--c++-kinds=+p', '--fields=+iaS', '--extras=+q', ASM_ENTRY,
         '-f', tmp / 'tags', '-L', tmp / 'ctags.files',
     ], check=True)
 

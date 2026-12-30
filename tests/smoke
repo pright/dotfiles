@@ -159,6 +159,37 @@ ln -s "$work/tools/rg" "$HOME/.local/bin/rg"
 install_config rg --upgrade
 [[ $(readlink "$HOME/.local/bin/rg") == "$work/tools/rg" ]]
 install_config rg --check
+# Index assembly entry macros alongside ordinary labels, without tagging end markers.
+mkdir asm
+(
+    cd asm
+    cat > entry.S <<'EOF'
+#define ENTRY(name) name:
+ENTRY(legacy)
+_GLOBAL(global_entry)
+SYM_FUNC_START(cpu_switch_to)
+SYM_FUNC_END(cpu_switch_to)
+    SYM_FUNC_START_LOCAL ( local_func )
+SYM_FUNC_START_WEAK_NOALIGN(weak_func)
+SYM_TYPED_FUNC_START(typed_func)
+SYM_CODE_START(irq_entry)
+SYM_CODE_END(irq_entry)
+// ENTRY(commented)
+plain_label:
+EOF
+    update_tags
+    awk -F '\t' '$4 == "f" {print $1}' tags | LC_ALL=C sort > functions
+    diff -u functions - <<'EOF'
+cpu_switch_to
+global_entry
+irq_entry
+legacy
+local_func
+typed_func
+weak_func
+EOF
+    grep -q '^plain_label[[:space:]]' tags
+)
 mkdir -p project/'skip this' project/__pycache__
 cd project
 git init -q
