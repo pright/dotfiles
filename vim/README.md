@@ -96,6 +96,15 @@ ctags 和 cscope 可以与 clangd 一起使用。建议在工程根目录启动 
 
 `Space u` 异步生成索引，`Space U` 同步生成。成功后自动连接或刷新 cscope 数据库。
 
+```sh
+update_tags      # 默认 -i / --index，生成索引
+update_tags -n   # 预览 ctags 和 cscope 各自会收录多少个文件
+update_tags -cn  # 预览清理列表，等同于 --clean --dry-run
+update_tags -c   # 清理当前目录的索引
+```
+
+`--follow` 和 `--no-follow` 只用于索引和索引预览。清理始终跳过软链接和 Git 跟踪的文件，不递归进入子目录。
+
 默认跟随源码文件和目录软链接，包括工程外的 SDK。索引按真实路径去重，搜索可能显示同一文件的不同路径。断链和循环链接会触发警告，`update_tags` 会跳过它们。扫描失败时保留原索引。大型工程和来源不明的目录可按需关闭跟随。
 
 ```sh

@@ -209,6 +209,11 @@ before=$PATH
 )
 [[ $(command -v update_compdb) == "$HOME/.local/bin/update_compdb" ]]
 [[ $(command -v update_tags) == "$HOME/.local/bin/update_tags" ]]
+update_tags --help > "$work/tags-help"
+grep -Fq -- '-i, --index' "$work/tags-help"
+grep -Fq -- 'update_tags -n ' "$work/tags-help"
+grep -Fq -- 'update_tags -cn ' "$work/tags-help"
+grep -Fq -- 'update_tags -c ' "$work/tags-help"
 
 # Package-managed rg and unrelated binaries must survive --upgrade.
 mkdir -p "$HOME/.local/bin"
@@ -234,7 +239,10 @@ SYM_CODE_END(irq_entry)
 // ENTRY(commented)
 plain_label:
 EOF
-    update_tags
+    [[ $(update_tags -n) == 'Would index 1 file with ctags and cscope.' ]]
+    [[ $(update_tags -in) == "$(update_tags -n)" ]]
+    [[ ! -e tags && ! -e ctags.files && ! -e cscope.out ]]
+    update_tags --index
     awk -F '\t' '$4 == "f" {print $1}' tags | LC_ALL=C sort > functions
     diff -u functions - <<'EOF'
 cpu_switch_to
@@ -264,7 +272,9 @@ ln -s ../sdk linked
 ln -s ../sdk/external.c alias.c
 ln -s . loop
 ln -s nowhere 'broken link.c'
-update_tags --no-follow
+[[ $(update_tags -n --no-follow) == 'Would index 2 files with ctags, 1 with cscope (incompatible paths skipped).' ]]
+[[ ! -e ctags.files && ! -s tags ]]
+update_tags -i --no-follow
 [[ $(wc -l < ctags.files) == 2 ]]
 DOTFILES_FOLLOW_SYMLINKS=0 update_tags
 [[ $(wc -l < ctags.files) == 2 ]]
@@ -277,6 +287,8 @@ cscope -dL -1sdk_marker | grep -q 'external.c sdk_marker'
 grep -q '^spaced' tags
 cscope -dL -1marker | grep -q 'main.c marker'
 sha256sum tags cscope.out cscope.files ctags.files > "$work/sums"
+[[ $(update_tags --dry-run 2>/dev/null) == 'Would index 3 files with ctags, 2 with cscope (incompatible paths skipped).' ]]
+sha256sum -c "$work/sums" >/dev/null
 mkdir "$work/stub"
 cat > "$work/stub/rg" <<'EOF'
 #!/bin/sh
@@ -295,13 +307,27 @@ mkdir -p "dir one" "$HOME/.vim/backup"
 touch "dir one/path~" .active.swp tracked~ "dir one/tags" "$HOME/.vim/backup/sample~"
 ln -s main.c link~
 git add -f tracked~
-update_tags --clean --dry-run > "$work/preview"
+update_tags -cn > "$work/preview"
+update_tags --clean --dry-run | cmp - "$work/preview"
 grep -qx 'Would remove tags' "$work/preview"
+if update_tags -ic > "$work/log" 2>&1; then exit 1; fi
+grep -q -- '--index' "$work/log"
+if update_tags --clean --index >/dev/null 2>&1; then exit 1; fi
+for opt in --follow --no-follow; do
+    if update_tags -c "$opt" > "$work/log" 2>&1; then exit 1; fi
+    grep -q 'only to indexing' "$work/log"
+    if update_tags -cn "$opt" >/dev/null 2>&1; then exit 1; fi
+done
+sha256sum -c "$work/sums" >/dev/null
 [[ -f tags && -f 'dir one/path~' ]]
 git add -f ctags.files
 ln -sfn main.c cscope.files
-update_tags --clean >/dev/null
-update_tags --clean >/dev/null
+update_tags -cn > "$work/preview"
+grep -Fxq 'Skipped ctags.files (tracked by Git)' "$work/preview"
+grep -Fxq 'Skipped cscope.files (symlink)' "$work/preview"
+DOTFILES_FOLLOW_SYMLINKS=1 update_tags -c > "$work/removed"
+sed 's/^Would remove /Removed /' "$work/preview" | cmp - "$work/removed"
+update_tags --clean | grep -Fxq 'No index files to remove.'
 [[ ! -e tags && ! -e cscope.out && ! -e cscope.in.out && ! -e cscope.po.out ]]
 [[ -f ctags.files && -L cscope.files && -f main.c ]]
 [[ -f .active.swp && -f tracked~ && -L link~ && -f 'dir one/tags' && -f 'dir one/path~' ]]

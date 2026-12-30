@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Rebuild project indexes without replacing working ones on command failure."""
+"""Scan the current directory and rebuild ctags and optional cscope indexes.
+List directories to skip in .skipdirs, one relative path per line."""
 import argparse
 import errno
 import os
@@ -109,7 +110,7 @@ def sources(follow):
         yield name
 
 
-def build(tmp, files):
+def build(tmp, files, cscope_files):
     (tmp / 'ctags.files').write_text(''.join(f + '\n' for f in files))
     subprocess.run([
         'ctags', '-I', '__attribute__ __attribute_deprecated__ __attribute_format_arg__',
@@ -120,18 +121,16 @@ def build(tmp, files):
         '-f', tmp / 'tags', '-L', tmp / 'ctags.files',
     ], check=True)
 
-    # cscope 15.9 accepts quoted spaces at build time but fails when querying.
-    safe = [f for f in files if not any(c.isspace() or c in '"\\' for c in f)]
-    if not shutil.which('cscope') or not safe:
-        print('Skipping cscope (missing command or no compatible paths).', file=sys.stderr)
+    if not cscope_files:
         return CTAGS_OUTPUTS
-    if len(safe) < len(files):
-        print(f'cscope skipped {len(files) - len(safe)} incompatible paths.', file=sys.stderr)
-    (tmp / 'cscope.files').write_text(''.join(f + '\n' for f in safe))
+    (tmp / 'cscope.files').write_text(''.join(f + '\n' for f in cscope_files))
     subprocess.run(['cscope', '-bkq', '-i', tmp / 'cscope.files',
                     '-f', tmp / 'cscope.out'], check=True)
     for ext in ('in', 'po'):
-        (tmp / f'cscope.out.{ext}').rename(tmp / f'cscope.{ext}.out')
+        index = tmp / f'cscope.out.{ext}'
+        if not index.is_file():
+            sys.exit('cscope did not produce its inverted index. Existing indexes were kept.')
+        index.rename(tmp / f'cscope.{ext}.out')
     return CTAGS_OUTPUTS + CSCOPE_OUTPUTS
 
 
@@ -140,47 +139,88 @@ def clean(dry_run):
     names = CTAGS_OUTPUTS + CSCOPE_OUTPUTS
     cwd = Path.cwd()
     tracked = set()
-    if any((d / '.git').exists() for d in (cwd, *cwd.parents)):
+    # Git worktrees use a .git file. An empty .git directory is not a repository.
+    markers = (d / '.git' for d in (cwd, *cwd.parents))
+    if any(p.is_file() or (p.is_dir() and any(p.iterdir())) for p in markers):
         result = subprocess.run(['git', 'ls-files', '-z', '--', *names],
                                 check=True, stdout=subprocess.PIPE)
         tracked = set(result.stdout.split(b'\0'))
+    removed = 0
     for name in names:
         path = Path(name)
-        if path.is_symlink() or os.fsencode(name) in tracked:
-            print(f'Skipped {name} (symlink or tracked)')
+        if path.is_symlink():
+            print(f'Skipped {name} (symlink)')
+        elif os.fsencode(name) in tracked:
+            print(f'Skipped {name} (tracked by Git)')
         elif path.is_file():
             if not dry_run:
                 path.unlink()
             print(('Would remove ' if dry_run else 'Removed ') + name)
+            removed += 1
+    if not removed:
+        print('No index files to remove.')
+
+
+def summary(files, cscope_files, dry_run):
+    action = 'Would index' if dry_run else 'Indexed'
+    count = len(files)
+    text = f'{action} {count} file{"s" if count != 1 else ""} with ctags'
+    if cscope_files is None:
+        return text + '. Skipped cscope (not installed).'
+    if not cscope_files:
+        return text + '. Skipped cscope (no compatible paths).'
+    if len(cscope_files) == count:
+        return text + ' and cscope.'
+    return f'{text}, {len(cscope_files)} with cscope (incompatible paths skipped).'
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--clean', action='store_true',
-                        help='remove untracked Ctags and cscope indexes here')
-    parser.add_argument('--dry-run', action='store_true', help='preview --clean')
-    parser.set_defaults(follow=os.getenv('DOTFILES_FOLLOW_SYMLINKS') != '0')
-    parser.add_argument('--follow', action='store_true',
-                        help='include linked sources and directories, even outside the project (default)')
-    parser.add_argument('--no-follow', dest='follow', action='store_false',
-                        help='skip symlinks for this scan')
+    parser = argparse.ArgumentParser(
+        usage='%(prog)s [-h] [-i] [-n] [--follow | --no-follow]\n       %(prog)s -c [-n]',
+        description=__doc__, allow_abbrev=False,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Examples
+  update_tags -n           Count files without building indexes
+  update_tags --no-follow  Build indexes without following symlinks
+  update_tags -cn          List the index files that would be removed
+  update_tags -c           Remove index files in the current directory""")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('-i', '--index', action='store_true', help='rebuild source indexes (default)')
+    mode.add_argument('-c', '--clean', action='store_true',
+                      help='remove indexes here, skipping symlinks and Git-tracked files')
+    parser.add_argument('-n', '--dry-run', action='store_true',
+                        help='preview indexing or cleanup without changing files')
+    scan = parser.add_argument_group('Indexing (--index, default)')
+    links = scan.add_mutually_exclusive_group()
+    links.add_argument('--follow', action='store_true', default=None,
+                       help='follow links even outside the project (default)')
+    links.add_argument('--no-follow', dest='follow', action='store_false', default=None,
+                       help='skip symlinks (default if DOTFILES_FOLLOW_SYMLINKS=0)')
     args = parser.parse_args()
     if args.clean:
+        if args.follow is not None:
+            parser.error('--follow and --no-follow apply only to indexing. Cleanup always skips symlinks.')
         clean(args.dry_run)
         return
-    if args.dry_run:
-        parser.error('--dry-run requires --clean')
-    files = sorted(set(sources(args.follow)), key=str.casefold)
+    follow = args.follow if args.follow is not None else os.getenv('DOTFILES_FOLLOW_SYMLINKS') != '0'
+    files = sorted(set(sources(follow)), key=str.casefold)
     if not files:
         sys.exit('No source files found. Existing indexes were kept.')
+    # cscope 15.9 accepts quoted spaces at build time but fails when querying.
+    cscope_files = None
+    if shutil.which('cscope'):
+        cscope_files = [f for f in files if not any(c.isspace() or c in '"\\' for c in f)]
+    if args.dry_run:
+        print(summary(files, cscope_files, True))
+        return
     with tempfile.TemporaryDirectory(dir='.', prefix='.update_tags-') as directory:
         tmp = Path(directory)
-        outputs = build(tmp, files)
+        outputs = build(tmp, files, cscope_files)
         if any(not (tmp / f).is_file() or Path(f).is_dir() for f in outputs):
             sys.exit('Invalid index output or destination. Existing indexes were kept.')
         for name in outputs:
             (tmp / name).replace(name)
-    print(f'Indexed {len(files)} files.')
+    print(summary(files, cscope_files, False))
 
 
 if __name__ == '__main__':
