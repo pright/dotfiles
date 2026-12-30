@@ -1,4 +1,3 @@
-let g:tmuxline_preset = 'tmux'
 if !executable('tmux')
     finish
 endif

@@ -31,9 +31,26 @@ ln -s "$plugins/autoload" "$HOME/.vim/autoload"
 check_vim sample.cpp +qa!
 ln -s "$plugins/plugged" "$HOME/.vim/plugged"
 ln -s "$fzf" "$HOME/.fzf"
+# Verify that checking Vim uses the local clangd override, without starting LSP.
+if vim --version | grep -q '+job' && vim --version | grep -q '+channel' && vim --version | grep -q '+timers'; then
+    printf '%s\n' '#!/bin/sh' 'test "$1" = --version && echo "clangd test version"' > "$work/clangd-test"
+    chmod +x "$work/clangd-test"
+    echo "let g:clangd_path = '$work/clangd-test'" > "$HOME/.vimrc.local"
+    "$repo/../install" vim --check > "$work/report"
+    grep -q 'Vim clangd.*clangd-test (clangd test version)' "$work/report"
+fi
 echo 'let g:enable_lsp = 0' > "$HOME/.vimrc.local"
-echo "let g:DoxygenToolkit_authorName = 'Test Author'" >> "$HOME/.vimrc.local"
 check_vim 'file one.c' -S "$repo/tests/smoke.vim"
+"$repo/../install" vim --check > "$work/report"
+grep -q 'Vim clangd.*OmniCppComplete' "$work/report"
+# Test the old-fzf warning without invoking the installer's download path.
+unlink "$HOME/.fzf"
+mkdir -p "$HOME/.fzf/plugin" "$HOME/.fzf/bin"
+cp "$fzf/plugin/fzf.vim" "$HOME/.fzf/plugin/"
+printf '%s\n' '#!/bin/sh' 'echo 0.1.0' > "$HOME/.fzf/bin/fzf"
+chmod +x "$HOME/.fzf/bin/fzf"
+PATH="$HOME/.fzf/bin:$PATH" "$repo/../install" vim --check > "$work/report"
+grep -q '^\[WARN\].*Vim fzf.*required' "$work/report"
 if command -v cscope >/dev/null && command -v ctags >/dev/null && vim --version | grep -q '+cscope'; then
     export PATH="$repo/../bin:$PATH"
     mkdir ../sdk

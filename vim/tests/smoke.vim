@@ -1,8 +1,10 @@
 call assert_equal('c', &filetype)
 call assert_equal('omni#cpp#complete#Main', &omnifunc)
 call assert_equal('', mapcheck(' ', 'i'))
-call assert_equal(':IHS<CR>', maparg(' ih', 'n'))
-let s:cpp_keys = [' a', ' ih', ' is', ' in', ' da', ' df', ' db', ' dc', ' lc', ' lC']
+let s:cpp_keys = [' a', ' lc', ' lC']
+for s:key in [' ih', ' is', ' in', ' da', ' df', ' db', ' dc']
+    call assert_equal('', maparg(s:key, 'n'), s:key)
+endfor
 for s:key in s:cpp_keys + ['gd', 'gr']
     call assert_equal(1, get(maparg(s:key, 'n', 0, 1), 'buffer', 0), s:key)
 endfor
@@ -10,19 +12,33 @@ endfor
 call feedkeys('grl', 'xt')
 call assert_equal('int marker; // FIXME', getline(1))
 call assert_equal(2, col('.'))
-call assert_equal('Test Author', g:DoxygenToolkit_authorName)
 call assert_equal('', maparg('<F10>', 'n'))
 call assert_equal('', maparg(' ihn', 'n'))
-call assert_equal(':IHN<CR>', maparg(' in', 'n'))
 if executable('tmux')
     call assert_match('make clean', maparg(' vc', 'n'))
     call assert_match('VimuxPromptCommand', maparg(' va', 'n'))
 endif
-call assert_equal('yes', g:DoxygenToolkit_briefTag_funcName)
 call assert_equal(0, g:airline#extensions#tmuxline#enabled)
 call assert_equal(1, &undofile)
 call assert_equal('manual', &foldmethod)
 call assert_equal(1, len(snipMate#GetSnippets(['c'], 'oncec').oncec))
+call assert_equal(1, len(snipMate#GetSnippets(['c'], 'dfun1').dfun1))
+
+" A missing or ambiguous alternate must not create a buffer or switch files.
+let s:source = bufnr()
+call feedkeys(' a', 'xt')
+call assert_equal(s:source, bufnr())
+call assert_equal(0, bufexists('file one.h'))
+call writefile([], 'file one.h')
+call writefile([], 'file one.hpp')
+call feedkeys(' a', 'xt')
+call assert_equal(s:source, bufnr())
+call delete('file one.hpp')
+call feedkeys(' a', 'xt')
+call assert_equal('file one.h', expand('%:t'))
+call feedkeys(' a', 'xt')
+call assert_equal(s:source, bufnr())
+call delete('file one.h')
 
 call assert_match('VM-Find-Under', maparg('<C-N>', 'n'))
 call assert_equal('', maparg('<C-P>', 'n'))
@@ -88,8 +104,16 @@ call assert_equal(3, line('.'))
 call feedkeys('[q', 'xt')
 call assert_equal(1, line('.'))
 
+edit sample.rs
+call assert_equal('rust', &filetype)
+call assert_equal('rust', get(b:, 'current_syntax', ''))
+call assert_true(exists('b:did_indent'))
 edit sample.cpp
-call assert_equal(':A<CR>', maparg(' a', 'n'))
+call assert_match('SwitchSourceHeader', maparg(' a', 'n'))
+call feedkeys("idox\<Tab>\<Esc>", 'xt')
+call assert_match('@brief', getline(2))
+call assert_match('@param', getline(3))
+call assert_match('@return', getline(4))
 call assert_equal('', mapcheck(' ', 'i'))
 edit sample.py
 for s:key in s:cpp_keys

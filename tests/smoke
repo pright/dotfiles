@@ -109,6 +109,7 @@ grep -q '^\[OK\].*ripgrep' "$work/report"
 grep -Fxq '# Keep this' "$HOME/.config/dotfiles"/bashrc.before.*
 [[ $(git config user.name) == pright ]]
 [[ $(git config alias.clsm) == 'clone --recurse-submodules' ]]
+[[ $(git config --bool fetch.prune) == true ]]
 # An external delta should be used as-is, including on upgrades.
 printf '#!/bin/sh\necho "delta 0.21.2"\n' > "$work/tools/delta"
 chmod +x "$work/tools/delta"
@@ -167,6 +168,32 @@ bash --noprofile --norc -ic '
     [[ $(type -t z) == function && $(type -t zi) == function && $(type -t cd) == builtin ]]
 ' 2>"$work/bash.log" || { cat "$work/bash.log" >&2; exit 1; }
 [[ $(cat "$HOME/init.log") == init ]]
+
+# The prompt must preserve existing hooks, including array entries and exit status.
+(
+    cd "$HOME"
+    unset VIRTUAL_ENV
+    PROMPT_COMMAND=('hook_status=$?' 'second_hook')
+    . "$HOME/.config/dotfiles/promptline.sh"
+    . "$HOME/.config/dotfiles/promptline.sh"
+    [[ ${PROMPT_COMMAND[0]} == $'__promptline\nhook_status=$?' && ${PROMPT_COMMAND[1]} == second_hook ]]
+    false || eval "${PROMPT_COMMAND[0]}" || exit 1
+    [[ $hook_status == 1 && ${PS1@P} == *' ~ '* && ${PS1@P} != *''* ]]
+    git init -q -b feature/usb prompt
+    cd prompt
+    git commit -q --allow-empty -m test
+    VIRTUAL_ENV="$HOME/env"
+    __promptline
+    [[ ${PS1@P} == *'env  '* && ${PS1@P} == *' feature/usb '* ]]
+    git checkout -qb bugfix/usb
+    __promptline
+    [[ ${PS1@P} == *' bugfix/usb '* ]]
+    git checkout -q --detach
+    mkdir -p 'a/b/$USER'
+    cd 'a/b/$USER'
+    __promptline
+    [[ ${PS1@P} == *" $(git rev-parse --short HEAD) "* && ${PS1@P} == *'⋯  a  b  $USER '* ]]
+)
 
 # Test the dotfiles hook independently of unmanaged startup commands.
 . "$HOME/.config/dotfiles/bashrc"

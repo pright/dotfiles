@@ -65,31 +65,46 @@ function! s:CppNavigation(action, fallback) abort
     return ":echo 'No clangd or cscope database. Run update_tags to build an index.'\<CR>"
 endfunction
 
+" Only switch when there is a single readable counterpart beside this file.
+function! s:SwitchSourceHeader() abort
+    let l:headers = ['h', 'hh', 'hpp', 'hxx', 'H']
+    let l:sources = ['c', 'cc', 'cpp', 'cxx', 'C']
+    let l:ext = expand('%:e')
+    if index(l:headers, l:ext) >= 0
+        let l:suffixes = l:sources
+    elseif index(l:sources, l:ext) >= 0
+        let l:suffixes = l:headers
+    else
+        echo 'No alternate for this extension.'
+        return
+    endif
+    let l:base = expand('%:p:r') . '.'
+    let l:matches = []
+    for l:suffix in l:suffixes
+        if filereadable(l:base . l:suffix)
+            call add(l:matches, l:base . l:suffix)
+        endif
+    endfor
+    if len(l:matches) == 1
+        execute 'edit' fnameescape(l:matches[0])
+    elseif empty(l:matches)
+        echo 'No matching header or source in this directory.'
+    else
+        echo 'Multiple matches: ' . join(map(l:matches, 'fnamemodify(v:val, ":t")'), ', ')
+    endif
+endfunction
+
 function! s:CppMappings() abort
     nmap <buffer> <silent> <expr> gd <SID>CppNavigation('definition', 'tag')
     nmap <buffer> <silent> <expr> gr <SID>CppNavigation('references', 's')
     nmap <buffer> <silent> <expr> <leader>lc <SID>CppNavigation('call-hierarchy-incoming', 'c')
     nmap <buffer> <silent> <expr> <leader>lC <SID>CppNavigation('call-hierarchy-outgoing', 'd')
 
-    nnoremap <buffer> <silent> <leader>a :A<CR>
-    nnoremap <buffer> <silent> <leader>ih :IHS<CR>
-    nnoremap <buffer> <silent> <leader>is :IHS<CR>:A<CR>
-    nnoremap <buffer> <silent> <leader>in :IHN<CR>
-    nnoremap <buffer> <silent> <leader>da :DoxAuthor<CR>
-    nnoremap <buffer> <silent> <leader>df :Dox<CR>
-    nnoremap <buffer> <silent> <leader>db :DoxBlock<CR>
-    nnoremap <buffer> <silent> <leader>dc O/** */<Left><Left>
+    nnoremap <buffer> <silent> <leader>a :call <SID>SwitchSourceHeader()<CR>
 endfunction
 
 augroup vimrc_cpp
     autocmd!
-    " a.vim installs global mappings when the first C/C++ buffer opens.
-    autocmd User a.vim silent! iunmap <leader>ih
-    autocmd User a.vim silent! iunmap <leader>is
-    autocmd User a.vim silent! iunmap <leader>ihn
-    autocmd User a.vim silent! nunmap <leader>ih
-    autocmd User a.vim silent! nunmap <leader>is
-    autocmd User a.vim silent! nunmap <leader>ihn
     autocmd FileType c,cpp call <SID>CppMappings()
 augroup END
 
@@ -103,10 +118,6 @@ let OmniCpp_ShowAccess = 1
 let OmniCpp_MayCompleteDot = 1
 let OmniCpp_MayCompleteArrow = 1
 let OmniCpp_MayCompleteScope = 1
-
-" DoxygenToolkit
-let g:DoxygenToolkit_authorName = get(g:, 'DoxygenToolkit_authorName', 'pright')
-let g:DoxygenToolkit_briefTag_funcName="yes"
 
 " Jedi
 let g:jedi#goto_assignments_command = '<leader>jg'
@@ -132,12 +143,6 @@ if executable('ruff')
         autocmd FileType python nnoremap <buffer> <silent> <leader>ll :call <SID>RuffCheck()<CR>
     augroup END
 endif
-
-" gist-vim
-if !exists('g:github_user') && empty($GITHUB_USER)
-    let g:github_user = 'pright'
-endif
-let g:gist_detect_filetype = 1
 
 " vim-snipmate
 let g:snipMate = { 'snippet_version': 1,

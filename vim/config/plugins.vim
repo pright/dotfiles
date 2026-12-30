@@ -21,12 +21,8 @@ Plug 'tpope/vim-surround'
 Plug 'tpope/vim-repeat'
 Plug 'tpope/vim-obsession'
 Plug 'dhruvasagar/vim-prosession'
-Plug 'mattn/webapi-vim'
-Plug 'mattn/gist-vim', { 'on': 'Gist' }
 Plug 'preservim/vimux'
 Plug 'dhruvasagar/vim-table-mode'
-Plug 'edkolev/promptline.vim'
-Plug 'edkolev/tmuxline.vim'
 Plug 'lfv89/vim-interestingwords'
 Plug 'justinmk/vim-dirvish'
 Plug 'skywind3000/asyncrun.vim'
@@ -34,11 +30,8 @@ Plug 'glts/vim-magnum'
 Plug 'glts/vim-radical'
 
 " programming
-Plug 'vim-scripts/a.vim', { 'for': ['c', 'cpp'] }
-
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lsp.vim')
 
-Plug 'vim-scripts/DoxygenToolkit.vim', { 'for': ['c', 'cpp'] }
 Plug 'preservim/nerdcommenter', { 'as': 'preservim-nerdcommenter' }
 Plug 'davidhalter/jedi-vim', { 'do': 'git submodule update --init', 'for': 'python' }
 Plug 'MarcWeber/vim-addon-mw-utils'
@@ -54,7 +47,6 @@ Plug 'preservim/vim-markdown', { 'as': 'preservim-vim-markdown', 'for': 'markdow
 Plug 'mattn/emmet-vim', { 'for': ['html', 'css', 'javascript', 'typescript', 'vue', 'xml'] }
 Plug 'michaeljsmith/vim-indent-object'
 Plug 'tpope/vim-sleuth'
-Plug 'rust-lang/rust.vim', { 'for': ['rust'] }
 Plug 'will133/vim-dirdiff'
 
 call plug#end()

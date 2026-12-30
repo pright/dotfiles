@@ -17,6 +17,8 @@ Linux 下的 [Vim](vim/README.md)、[tmux](tmux/README.md)、Git 和 Bash 配置
 
 `./install git` 和 `./install bin` 都会安装 `~/.local/bin/git-pub`。单装 Git 时无需配置 PATH。`git clsm` 克隆仓库及子模块。
 
+默认启用 `fetch.prune`，按远程的 fetch 映射清理过期引用。使用自定义映射的仓库可按需执行 `git config --local fetch.prune false`。频繁 rebase 的仓库可单独试用 `git config --local rerere.enabled true`。
+
 [gitconfig](git/gitconfig) 的 `[user]` 固定个人身份。工作机器在 `~/.gitconfig-local` 中设置 `[user]` 作为整机默认身份，也可在此保存内部地址映射。
 
 `~/dotfiles/` 和 `~/personal/` 下的仓库固定使用个人身份。旧的 `~/config/{gitconfig,tmuxconf,utils,vimrc}/` 保留同样的例外。修改个人身份后运行 `./install git`，在仓库内用 `git var GIT_AUTHOR_IDENT` 核对。
@@ -39,7 +41,9 @@ git pub review         # 指定远端，目标分支不变
 | 终端剪贴板 | OSC 52 由本地终端支持。X11 回退需要 xsel |
 | C/C++ 开发 | 按项目安装编译器、标准库头文件和构建工具。仅在需要捕获实际编译命令时安装 Bear，Ubuntu 可用 `sudo apt install bear` |
 
-Vim 模块安装 vim-plug、插件和 fzf 二进制。需要 Bash 快捷键和补全时运行 `~/.fzf/install`。tmux 模块安装 TPM 和插件。单独安装 tmux 时，菜单需要另装 fzf。`./install --check` 逐项报告结果。`[WARN]` 表示可选功能不可用，`[FAIL]` 表示检查未通过。
+Vim 模块安装 vim-plug、插件和 fzf 二进制。需要 Bash 快捷键和补全时运行 `~/.fzf/install`。tmux 模块安装 TPM 和插件。单独安装 tmux 时，菜单需要另装 fzf。
+
+`./install --check` 分别检查当前 PATH 中的 fzf 和 Vim 选用的 fzf，读取已安装的 fzf.vim 所需的最低版本，并验证 Vim 选择的 clangd 能否输出版本号。检查不会启动项目索引。`[WARN]` 表示可选功能不可用，`[FAIL]` 表示检查未通过。
 
 ## 可选工具
 

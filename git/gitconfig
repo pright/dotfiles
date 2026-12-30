@@ -1,6 +1,8 @@
 [user]
 	name = pright
 	email = pright.xj@gmail.com
+[fetch]
+	prune = true
 [branch]
 	autosetuprebase = always
 [diff]

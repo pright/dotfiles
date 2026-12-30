@@ -13,6 +13,8 @@
 
 安装脚本将 `~/.vimrc` 和 `~/.agignore` 链接到当前仓库，在缺少 vim-plug 时下载它，并同步运行 `:PlugInstall`。已有同名文件或指向其他位置的链接会让安装停止，原文件保持不变。脚本可以重复运行，无需 sudo。可在仓库根目录执行 `./install shell clangd ruff` 配置 Bash 并补装 clangd 和 Ruff。
 
+更新前可用 `:PlugSnapshot ~/vim-plugins.vim` 保存当前插件版本，必要时用 `:source ~/vim-plugins.vim` 恢复。快照不包含本地未提交的修改和外部工具。
+
 已使用本仓库的机器也可以在 Vim 中执行 `:PlugInstall`，重启后通过 `:PlugStatus` 检查。迁移到新上游的插件使用独立目录。运行 `:PlugClean` 前请检查待删除列表，特别是旧的个人 fork。插件默认安装到 `~/.vim/plugged`，fzf 位于 `~/.fzf`。
 
 `vimrc` 通过软链接的真实路径加载 `config/`，移动仓库时请一起保留 `config/` 和 `snippets/`。找不到 vim-plug 时仍加载基础编辑选项。
@@ -25,7 +27,6 @@
 let g:enable_lsp = 1
 let g:clangd_threads = 2
 let g:clangd_background_index = 1
-" let g:DoxygenToolkit_authorName = 'Your Name'
 " let $DOTFILES_FOLLOW_SYMLINKS = '0'
 " let g:clangd_path = '/opt/llvm/bin/clangd'
 " let g:airline_powerline_fonts = 0
@@ -35,6 +36,8 @@ let g:clangd_background_index = 1
 - 使用 clangd 时，插入模式按 `Ctrl-X Ctrl-O` 请求异步补全。退出插入模式后显示错误标记。没有自动格式化或自动修改文件的保存钩子。
 - 默认开启后台索引。对于大型工程，可按下文说明关闭。
 - Python 补全需要支持 Python 3 的 Vim。安装 Ruff 并使其在 PATH 中可用后，`Space ll` 会检查当前缓冲区的内容，包括未保存的修改。
+- Rust 使用 Vim 随附的语法高亮和缩进。`:RustPlay` 依赖额外的 webapi-vim，默认不可用。
+- 偶尔需要分享 Gist 时可在终端使用可选的 `gh gist create`。
 - 中文文档使用 vimcdoc。SnipMate 先加载上游片段，再加载本仓库的个人覆盖项，包括 C 头文件保护和独立一行的大括号。
 - 备份、交换、撤销文件分别放入 `~/.vim/backup/`、`~/.vim/swap/`、`~/.vim/undo/`。持久撤销会保留编辑历史。大于 5 MiB 的文件只对每行前 300 列做语法高亮。
 
@@ -147,9 +150,10 @@ Leader 是空格。默认在普通模式下按，`Space Tab` 可查当前映射�
 | `Space lc` / `Space lC` | 谁调用当前函数、当前函数调用谁 |
 | `gD` / `Space ld` / `Space li` | 声明、预览定义、实现，需要 clangd |
 | `Space la` / `Space lf` / `Space ls` | 代码操作、格式化、服务状态，需要 LSP |
-| `Space a` | 切换头文件和源文件 |
-| `Space ih` / `Space is` / `Space in` | 分屏打开光标下的头文件、对应实现、下一个同名文件 |
-| `Space da` / `Space df` / `Space db` / `Space dc` | Doxygen 作者信息、函数注释、注释块、行内注释模板 |
+| `Space a` | 在同目录中切换同名头文件和源文件。找不到或有多个候选时停留在原文件 |
+| `gf` / `Ctrl-W f` | 按 Vim 的 `path` 在当前窗口或分屏打开光标下的已有文件 |
+
+在已有函数上方的空行输入 `dox` 后按 `Tab` 插入 Doxygen 注释，继续按 `Tab` 切换占位符。参数和返回值需要手动填写，可按需增删行。新建函数可用 `dfun0` 到 `dfun3`，数字表示参数个数。
 
 clangd 尚未运行时，`gd` 使用 `Ctrl-]`，`gr` 使用 cscope 符号查询，结果可能包含定义。`Space lc` 和 `Space lC` 也会使用 cscope。只有 tags 时仍可用 `gd`。需要建立索引时在工程根目录按 `Space u`。
 

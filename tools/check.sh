@@ -15,7 +15,7 @@ optional() {
 }
 
 if selected git || selected bin || selected tmux || selected vim; then
-    if command -v git >/dev/null; then ok Git "$(git --version | cut -d' ' -f3)"
+    if command -v git >/dev/null; then ok Git "$(command -v git) ($(git --version))"
     else bad Git 'command not found'; fi
 fi
 if selected vim; then
@@ -23,7 +23,7 @@ if selected vim; then
         features=$(LC_ALL=C vim --version)
         if [[ $features =~ IMproved\ ([0-9]+)\.([0-9]+) ]] &&
             (( BASH_REMATCH[1] > 8 || BASH_REMATCH[1] == 8 && BASH_REMATCH[2] >= 2 )); then
-            ok Vim "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+            ok Vim "$(command -v vim) (${BASH_REMATCH[1]}.${BASH_REMATCH[2]})"
         else
             bad Vim 'requires Vim 8.2 or newer'
         fi
@@ -41,9 +41,12 @@ if selected tmux; then
     optional infocmp 'tmux-256color detection disabled'
     optional xsel 'X11 clipboard disabled; OSC 52 still works with compatible terminals'
 fi
-if selected tmux || selected vim || selected shell; then
-    if [[ -x "$HOME/.fzf/bin/fzf" ]]; then ok fzf "$HOME/.fzf/bin/fzf"
-    else optional fzf 'installed by the Vim module'; fi
+if selected tmux || selected shell; then
+    if info=$(fzf --version 2>/dev/null) && [[ -n $info ]]; then
+        ok 'fzf (PATH)' "$(command -v fzf) ($info)"
+    else
+        warn 'fzf (PATH)' 'missing or unusable, check PATH after installing the Vim module'
+    fi
 fi
 if selected shell && ! selected zoxide; then
     optional zoxide 'install with ./install zoxide'
@@ -52,7 +55,7 @@ if selected bin; then
     if command -v python3 >/dev/null; then ok Python "$(python3 --version | cut -d' ' -f2)"
     else bad Python 'python3 not found'; fi
     if info=$(ctags --version 2>/dev/null) && [[ $info == *"Universal Ctags"* ]]; then
-        ok ctags "${info%%,*}"
+        ok ctags "$(command -v ctags) (${info%%,*})"
     else bad ctags 'install Universal Ctags'; fi
     optional cscope 'cross-references disabled'
 fi
@@ -69,7 +72,7 @@ fi
 (( missing == 0 )) || fail 'Install missing dependencies for these modules first.'
 
 check_installed() {
-    local name
+    local name report level detail
     if (( link_count )); then
         if (( ${#targets[@]} )); then bad Symlinks "${#targets[@]} missing of $link_count"
         else ok Symlinks "$link_count verified"; fi
@@ -84,13 +87,19 @@ check_installed() {
     if selected vim && $plugins; then
         if [[ ! -s "$HOME/.vim/autoload/plug.vim" ]]; then
             bad 'Vim plugins' 'missing vim-plug'
-        elif vim -Nu "$root/vim/vimrc" -i NONE -n -es --cmd 'let g:prosession_on_startup=0' \
-            +'if !empty(filter(values(copy(g:plugs)), "!isdirectory(v:val.dir)")) | cquit | endif' +qa; then
-            ok 'Vim plugins' 'plugin directories found'
+        elif report=$(vim -Nu "$root/vim/vimrc" -i NONE -n -es --cmd 'let g:prosession_on_startup=0' \
+                -S "$root/tools/check.vim" +qa); then
+            ok 'Vim plugins' 'directories, :BLines and :AsyncRun verified'
+            while IFS=$'\t' read -r level name detail; do
+                case $level in
+                    ok) ok "$name" "$detail" ;;
+                    warn) warn "$name" "$detail" ;;
+                esac
+            done <<< "$report"
         else bad 'Vim plugins' 'check :PlugStatus'; fi
     fi
     if selected tmux; then
-        if ! selected tmux-bin; then ok tmux "$(tmux -V | cut -d' ' -f2)"; fi
+        if ! selected tmux-bin; then ok tmux "$(command -v tmux) ($(tmux -V))"; fi
         if $plugins; then
             local absent=()
             while read -r name; do

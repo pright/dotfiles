@@ -34,14 +34,3 @@ let g:asyncrun_status = 'stopped'
 if !empty(globpath(&runtimepath, 'autoload/airline/section.vim'))
     let g:airline_section_error = airline#section#create_right(['%{g:asyncrun_status}'])
 endif
-
-" promptline.vim
-if !empty(globpath(&runtimepath, 'autoload/promptline/slices.vim'))
-    let g:promptline_preset = {
-            \'b' : [ promptline#slices#python_virtualenv(), '$USER' ],
-            \'a' : [ promptline#slices#vcs_branch() ],
-            \'c' : [ promptline#slices#cwd() ],
-            \'options': {
-            \'left_sections' : [ 'b', 'a', 'c' ],
-            \'left_only_sections' : [ 'b', 'a', 'c' ]}}
-endif
