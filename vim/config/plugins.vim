@@ -5,7 +5,7 @@ Plug 'vim-scripts/peaksea'
 Plug 'vim-scripts/blackboard.vim'
 
 " documents
-Plug 'yianwillis/vimcdoc', { 'as': 'yianwillis-vimcdoc' }
+Plug 'yianwillis/vimcdoc'
 
 " general utils
 Plug 'vim-scripts/YankRing.vim'
@@ -32,18 +32,18 @@ Plug 'glts/vim-radical'
 " programming
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lsp.vim')
 
-Plug 'preservim/nerdcommenter', { 'as': 'preservim-nerdcommenter' }
+Plug 'preservim/nerdcommenter'
 Plug 'davidhalter/jedi-vim', { 'do': 'git submodule update --init', 'for': 'python' }
 Plug 'MarcWeber/vim-addon-mw-utils'
 Plug 'tomtom/tlib_vim'
 Plug 'garbas/vim-snipmate'
-Plug 'honza/vim-snippets', { 'as': 'honza-vim-snippets' }
+Plug 'honza/vim-snippets'
 Plug 'tpope/vim-fugitive'
 Plug 'mhinz/vim-signify'
-Plug 'preservim/nerdtree', { 'as': 'preservim-nerdtree', 'on': 'NERDTreeToggle' }
-Plug 'preservim/tagbar', { 'as': 'preservim-tagbar', 'on': 'TagbarToggle' }
+Plug 'preservim/nerdtree', { 'on': 'NERDTreeToggle' }
+Plug 'preservim/tagbar', { 'on': 'TagbarToggle' }
 Plug 'godlygeek/tabular'
-Plug 'preservim/vim-markdown', { 'as': 'preservim-vim-markdown', 'for': 'markdown' }
+Plug 'preservim/vim-markdown', { 'for': 'markdown' }
 Plug 'mattn/emmet-vim', { 'for': ['html', 'css', 'javascript', 'typescript', 'vue', 'xml'] }
 Plug 'michaeljsmith/vim-indent-object'
 Plug 'tpope/vim-sleuth'

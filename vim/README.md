@@ -17,7 +17,7 @@
 
 更新前可用 `:PlugSnapshot ~/vim-plugins.vim` 保存当前插件版本，必要时用 `:source ~/vim-plugins.vim` 恢复。快照不包含本地未提交的修改和外部工具。
 
-已使用本仓库的机器也可以在 Vim 中执行 `:PlugInstall`，重启后通过 `:PlugStatus` 检查。迁移到新上游的插件使用独立目录。运行 `:PlugClean` 前请检查待删除列表，特别是旧的个人 fork。插件默认安装到 `~/.vim/plugged`，fzf 位于 `~/.fzf`。
+已有安装可在 Vim 中执行 `:PlugInstall`，重启后用 `:PlugStatus` 检查。插件默认安装到 `~/.vim/plugged/<仓库名>`，fzf 位于 `~/.fzf`。运行 `:PlugClean` 前请确认待删除目录中没有需要保留的本地修改。
 
 `vimrc` 通过软链接的真实路径加载 `config/`，移动仓库时请一起保留 `config/` 和 `snippets/`。找不到 vim-plug 时仍加载基础编辑选项。
 

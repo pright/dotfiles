@@ -17,7 +17,7 @@ The installer links `~/.vimrc` and `~/.agignore` to this checkout, downloads vim
 
 Before updating, save the current plugin versions with `:PlugSnapshot ~/vim-plugins.vim`. To restore them, run `:source ~/vim-plugins.vim`. The snapshot excludes uncommitted changes and external tools.
 
-On an existing installation, you can also run `:PlugInstall` in Vim. Restart Vim and check `:PlugStatus`. Plugins that switched upstream repositories use separate directories. Review the removal list before confirming `:PlugClean`, especially for older personal forks. Plugins live in `~/.vim/plugged` by default, with fzf in `~/.fzf`.
+On an existing installation, you can also run `:PlugInstall` in Vim. Restart Vim and check `:PlugStatus`. Plugins live in `~/.vim/plugged/<repository-name>` by default, with fzf in `~/.fzf`. Before confirming `:PlugClean`, check the listed directories for local changes you want to keep.
 
 `vimrc` resolves its symlink to find `config/`. Keep `config/` and `snippets/` alongside it when moving the checkout. Basic editing options still load if vim-plug is missing.
 
