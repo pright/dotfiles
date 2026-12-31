@@ -16,7 +16,14 @@ for x86_64 or ARM64. Put `~/.local/bin` first on PATH and run `hash -r` in Bash.
 Use `tmux -V` for the client and `tmux display -p '#{version}'` for the running server.
 Existing sessions keep their server version until they end.
 
+The configuration assumes terminals reporting `xterm-256color` support RGB,
+even when SSH omits `COLORTERM`. Detach and reattach after reloading to pick
+up the new terminal features.
+
 With OSC 52 enabled in the SSH terminal, copying in tmux also sets the local clipboard.
+On supported tmux versions, visible panes can pass escape sequences directly to
+the terminal, including OSC 52 from apps that copy on selection. To disable
+passthrough in a pane, use `Ctrl-b :` followed by `set -p allow-passthrough off`.
 
 ## Keys
 
