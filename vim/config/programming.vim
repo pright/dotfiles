@@ -12,14 +12,6 @@ if has('cscope') && executable('cscope')
     endif
     set csverb
     set cscopequickfix=s-,c-,d-,i-,t-,e-
-    nnoremap <C-_>s :cs find s <C-R>=expand("<cword>")<CR><CR>
-    nnoremap <C-_>g :cs find g <C-R>=expand("<cword>")<CR><CR>
-    nnoremap <C-_>c :cs find c <C-R>=expand("<cword>")<CR><CR>
-    nnoremap <C-_>t :cs find t <C-R>=expand("<cword>")<CR><CR>
-    nnoremap <C-_>e :cs find e <C-R>=expand("<cword>")<CR><CR>
-    nnoremap <C-_>f :cs find f <C-R>=expand("<cfile>")<CR><CR>
-    nnoremap <C-_>i :cs find i ^<C-R>=expand("<cfile>")<CR>$<CR>
-    nnoremap <C-_>d :cs find d <C-R>=expand("<cword>")<CR><CR>
 endif
 
 " Capture the database path before AsyncRun starts. The user can change
@@ -46,8 +38,8 @@ if executable('update_tags')
             call s:RefreshCscope(l:db, v:shell_error)
         endif
     endfunction
-    nnoremap <silent> <leader>u :call <SID>UpdateTags(1)<CR>
-    nnoremap <silent> <leader>U :call <SID>UpdateTags(0)<CR>
+    command! UpdateTags call <SID>UpdateTags(1)
+    command! UpdateTagsSync call <SID>UpdateTags(0)
 endif
 
 " Decide at keypress time, including while clangd is starting or after it exits.
@@ -60,7 +52,7 @@ function! s:CppNavigation(action, fallback) abort
         return "\<C-]>"
     endif
     if has('cscope') && cscope_connection()
-        return "\<C-_>" . a:fallback
+        return ':cs find ' . a:fallback . " \<C-R>=expand('<cword>')\<CR>\<CR>"
     endif
     return ":echo 'No clangd or cscope database. Run update_tags to build an index.'\<CR>"
 endfunction

@@ -50,3 +50,14 @@ Plug 'tpope/vim-sleuth'
 Plug 'will133/vim-dirdiff'
 
 call plug#end()
+
+" Plugin settings shared across file types
+let g:yankring_history_file = '.yankring_history'
+let g:NERDTreeWinPos = 'left'
+let g:tagbar_left = 0
+let g:tagbar_sort = 0
+let g:table_mode_corner_corner = '+'
+let g:NERDCustomDelimiters = {
+            \ 'asm': { 'left': '/*', 'right': '*/' }
+            \ }
+let g:NERDSpaceDelims = 1

@@ -96,7 +96,7 @@ ctags 和 cscope 可以与 clangd 一起使用。建议在工程根目录启动 
 
 ### 索引更新和软链接
 
-`Space u` 异步生成索引，`Space U` 同步生成。成功后自动连接或刷新 cscope 数据库。
+`Space u`（`:UpdateTags`）异步生成索引，`Space U`（`:UpdateTagsSync`）同步生成。成功后自动连接或刷新 cscope 数据库。
 
 ```sh
 update_tags      # 默认 -i / --index，生成索引
@@ -119,6 +119,8 @@ DOTFILES_FOLLOW_SYMLINKS=0 vim main.c  # 本次 Vim 的索引、项目搜索和�
 ## 快捷键速查
 
 Leader 是空格。默认在普通模式下按，`Space Tab` 可查当前映射。方括号成对使用，`[` 往前，`]` 往后。
+
+在 [mappings.vim](config/mappings.vim) 修改全局快捷键。语言专用映射见 [programming.vim](config/programming.vim)，clangd 启用后的映射见 [lsp.vim](config/lsp.vim)。
 
 ### 文件和搜索
 

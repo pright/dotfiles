@@ -12,17 +12,11 @@ if executable('rg')
     let s:rg = 'rg' . s:follow . ' --column --line-number --no-heading --color=always --smart-case -- '
     command! -bang -nargs=* Rg call fzf#vim#grep(s:rg . fzf#shellescape(<q-args>), fzf#vim#with_preview(), <bang>0)
     command! -bang -nargs=* RG call fzf#vim#grep2(s:rg, <q-args>, fzf#vim#with_preview(), <bang>0)
-    nnoremap <silent> <leader>g :Rg<CR>
-    nnoremap <silent> <leader>G :RG<CR>
-    inoremap <expr> <C-X><C-J> fzf#vim#complete#path($FZF_DEFAULT_COMMAND)
 elseif executable('ag')
     let &grepprg = 'ag' . s:follow . ' --vimgrep --smart-case --'
     let &grepformat = '%f:%l:%c:%m'
     let $FZF_DEFAULT_COMMAND = 'ag' . s:follow . ' -g .'
     command! -bang -nargs=* Ag call fzf#vim#ag(<q-args>, s:follow, fzf#vim#with_preview(), <bang>0)
-    nnoremap <silent> <leader>g :Ag<CR>
-    nnoremap <silent> <leader>G :Ag!<CR>
-    inoremap <expr> <C-X><C-J> fzf#vim#complete#path($FZF_DEFAULT_COMMAND)
 else
     let &grepprg = 'grep ' . (empty(s:follow) ? '-r' : '-R') . ' -InHE --devices=skip --exclude-dir=.git'
     if filereadable(expand('~/.agignore'))
@@ -32,8 +26,6 @@ else
     endif
     let &grepprg .= ' --'
     let &grepformat = '%f:%l:%m'
-    nnoremap <leader>g :ProjectSearch<Space>
-    nnoremap <leader>G :ProjectSearch<Space>
 endif
 
 " Keep link warnings out of quickfix without hiding unrelated scan errors.
@@ -95,21 +87,10 @@ function! s:SearchWord() abort
 endfunction
 
 command! -nargs=+ ProjectSearch call <SID>ProjectSearch(<q-args>)
-" Vim restores the highlighting state when a function returns. Set it in the mapping.
-nnoremap <silent> <F5> :let v:hlsearch = <SID>SearchWord()<CR>
-nmap <silent> <leader>w <F5>
-nnoremap <silent> <leader>/ :BLines<CR>
-nnoremap <silent> <leader>lt :call <SID>ProjectSearch('TODO<Bar>FIXME<Bar>XXX')<CR>
+" Set hlsearch outside the function so Vim keeps the new value on return.
+command! SearchWord let v:hlsearch = <SID>SearchWord()
 
 " fzf.vim
-" This is the default extra key bindings
-let g:fzf_action = {
-            \ 'ctrl-t': 'tab split',
-            \ 'ctrl-x': 'split',
-            \ 'ctrl-v': 'vsplit' }
-
-" Default fzf layout
-" - down / up / left / right
 let g:fzf_layout = { 'down': '~40%' }
 
 " Customize fzf colors to match your color scheme
@@ -137,18 +118,3 @@ let g:fzf_commits_log_options = '--graph --color=always --format="%C(auto)%h%d %
 if executable('update_tags')
     let g:fzf_tags_command = 'update_tags'
 endif
-
-" [Commands] --expect expression for directly executing the command
-let g:fzf_commands_expect = 'alt-enter,ctrl-x'
-
-" Mapping selecting mappings
-nmap <leader><tab> <plug>(fzf-maps-n)
-xmap <leader><tab> <plug>(fzf-maps-x)
-omap <leader><tab> <plug>(fzf-maps-o)
-
-nnoremap <silent> <leader>f :Files<CR>
-nnoremap <silent> <leader>t :BTags<CR>
-nnoremap <silent> <leader>T :Tags<CR>
-nnoremap <silent> <leader>r :History<CR>
-nnoremap <silent> <leader>: :History:<CR>
-nnoremap <silent> <leader>b :Buffers<CR>

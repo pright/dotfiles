@@ -8,7 +8,7 @@ if filereadable(expand('~/.vimrc.local'))
 endif
 
 if !empty(globpath(&runtimepath, 'autoload/plug.vim'))
-    for s:module in ['plugins', 'appearance', 'mappings', 'programming', 'search', 'tmux']
+    for s:module in ['plugins', 'appearance', 'programming', 'search', 'tmux', 'mappings']
         execute 'source' fnameescape(s:config . s:module . '.vim')
     endfor
 endif

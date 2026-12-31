@@ -17,6 +17,21 @@ call assert_equal('', maparg(' ihn', 'n'))
 if executable('tmux')
     call assert_match('make clean', maparg(' vc', 'n'))
     call assert_match('VimuxPromptCommand', maparg(' va', 'n'))
+    " Capture the selection without sending anything to an actual tmux pane.
+    let s:sent = []
+    function! VimuxSendText(text) abort
+        call add(s:sent, a:text)
+    endfunction
+    function! VimuxSendKeys(keys) abort
+        call add(s:sent, a:keys)
+    endfunction
+    call feedkeys('gg0ve vs', 'xt')
+    call assert_equal(['int', 'Enter'], s:sent)
+    let s:sent = []
+    call feedkeys(' vs', 'xt')
+    call assert_equal([getline(1) . "\n", 'Enter'], s:sent)
+else
+    call assert_equal('', maparg(' vs', 'x'))
 endif
 call assert_equal(0, g:airline#extensions#tmuxline#enabled)
 call assert_equal(1, &undofile)
@@ -45,6 +60,16 @@ call assert_equal('', maparg('<C-P>', 'n'))
 call assert_match('YRReplace', maparg('[y', 'n'))
 call assert_match('YRReplace', maparg(']y', 'n'))
 call assert_equal(':BLines<CR>', maparg(' /', 'n'))
+if executable('rg')
+    call assert_equal(':Rg<CR>', maparg(' g', 'n'))
+    call assert_equal(':RG<CR>', maparg(' G', 'n'))
+elseif executable('ag')
+    call assert_equal(':Ag<CR>', maparg(' g', 'n'))
+    call assert_equal(':Ag!<CR>', maparg(' G', 'n'))
+else
+    call assert_equal(':ProjectSearch<Space>', maparg(' g', 'n'))
+    call assert_equal(':ProjectSearch<Space>', maparg(' G', 'n'))
+endif
 for s:key in ['F', 'P', 'L', 'K']
     call assert_equal('', maparg('<C-X><C-' . s:key . '>', 'i'))
 endfor

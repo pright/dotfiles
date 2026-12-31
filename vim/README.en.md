@@ -96,7 +96,7 @@ You can use ctags and cscope alongside clangd. Start Vim in the project root so 
 
 ### Index updates and symlinks
 
-`Space u` builds indexes asynchronously. `Space U` waits for the build to finish. On success, Vim connects to the cscope database or refreshes the existing connection.
+`Space u` (`:UpdateTags`) builds indexes asynchronously. `Space U` (`:UpdateTagsSync`) waits for the build to finish. On success, Vim connects to the cscope database or refreshes the existing connection.
 
 ```sh
 update_tags      # Default -i / --index, build indexes
@@ -119,6 +119,8 @@ To disable traversal in all Vim sessions, set `let $DOTFILES_FOLLOW_SYMLINKS = '
 ## Key reference
 
 The leader key is Space. Use these mappings in normal mode unless indicated otherwise. Press `Space Tab` to inspect active mappings. Paired bracket shortcuts use `[` to go backward and `]` to go forward.
+
+Edit global shortcuts in [mappings.vim](config/mappings.vim). See [programming.vim](config/programming.vim) for language-specific mappings and [lsp.vim](config/lsp.vim) for mappings enabled by clangd.
 
 ### Files and search
 

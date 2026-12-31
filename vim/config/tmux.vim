@@ -5,19 +5,9 @@ endif
 let g:VimuxHeight = '40%'
 let g:VimuxOrientation = 'h'
 
-function! s:SendSelection() abort
-    call VimuxSendText(@v)
+function! s:SendRegister(reg) abort
+    call VimuxSendText(getreg(a:reg))
     call VimuxSendKeys('Enter')
 endfunction
 
-xnoremap <silent> <leader>vs "vy:call <SID>SendSelection()<CR>
-nmap <leader>vs vip<leader>vs
-nnoremap <leader>vp :VimuxPromptCommand<CR>
-nnoremap <leader>vm :call VimuxRunCommand('make')<CR>
-nnoremap <leader>vc :call VimuxRunCommand('make clean')<CR>
-nnoremap <leader>va :call VimuxPromptCommand('make ')<CR>
-nnoremap <leader>vl :VimuxRunLastCommand<CR>
-nnoremap <leader>vi :VimuxInspectRunner<CR>
-nnoremap <leader>vq :VimuxCloseRunner<CR>
-nnoremap <leader>vx :VimuxInterruptRunner<CR>
-nnoremap <leader>vz :VimuxZoomRunner<CR>
+command! -register VimuxSendRegister call <SID>SendRegister(<q-reg>)

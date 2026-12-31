@@ -12,7 +12,10 @@ ProjectSearch external_marker
 call assert_equal(2, len(getqflist()))
 cclose
 
-call assert_match('UpdateTags(0)', maparg(' U', 'n'))
+call writefile(['int added_after_indexing;'], 'added.c')
+call feedkeys(' U', 'xt')
+call assert_match('added.c', join(readfile('ctags.files')))
+call assert_true(cscope_connection(2, getcwd() . '/cscope.out'))
 call assert_match('Skipped 2 symlink', execute('messages'))
 call setqflist([])
 call search('external_marker', 'w')
