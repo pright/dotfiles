@@ -27,8 +27,33 @@ refuse() {
         exit 1
     fi
 }
-# Listing must work before installation without creating files.
-"$root/install" --list > "$work/paths"
+# Help and listing must work before installation without creating files.
+"$root/install" --help > "$work/help"
+"$root/install" -h | cmp - "$work/help"
+for option in --menu --list-modules --list-paths --dry-run --check --upgrade --no-plugins --migrate --help; do
+    grep -Fq -- "$option" "$work/help"
+done
+"$root/install" --list-modules > "$work/modules"
+"$root/install" --list-paths > "$work/paths"
+"$root/install" --list | cmp - "$work/paths"
+"$root/install" --list-paths vim tmux > "$work/selected-paths"
+"$root/install" --list vim tmux | cmp - "$work/selected-paths"
+if "$root/install" vim tmx > "$work/out" 2> "$work/error"; then exit 1; fi
+[[ ! -s "$work/out" ]]
+grep -Fq 'Unknown module: tmx' "$work/error"
+defaults=(git vim tmux bin shell)
+tools=(rg clangd ruff zoxide delta)
+awk '/^  / && NF > 1 {print $1}' "$work/modules" > "$work/names"
+printf '%s\n' "${defaults[@]}" "${tools[@]}" tmux-bin | cmp - "$work/names"
+grep -Fq 'Git identity' "$work/modules"
+grep -Fq 'Standalone tmux executable' "$work/modules"
+for name in "${defaults[@]}" "${tools[@]}" tools tmux-bin; do
+    grep -Fwq "$name" "$work/help"
+    grep -Fwq "$name" "$work/error"
+done
+"$root/install" --list "${defaults[@]}" "${tools[@]}" tmux-bin | cmp - "$work/paths"
+"$root/install" --list tools > "$work/optional-tools"
+"$root/install" --list "${tools[@]}" | cmp - "$work/optional-tools"
 grep -Fq "$HOME/.local/bin/update_compdb -> $root/bin/update_compdb" "$work/paths"
 grep -Fq "$HOME/.local/bin/update_tags -> $root/bin/update_tags" "$work/paths"
 grep -Fq "$HOME/.config/dotfiles/rg.conf" "$work/paths"

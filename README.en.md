@@ -12,7 +12,10 @@ cd ~/dotfiles
 The first Git install prompts for a default identity, then a personal override. If you use one identity, fill in only the first. Press Enter to skip either or both. A normal reinstall skips these prompts. Run `./install git` to add missing identities later.
 
 ```sh
-./install --list                 # List destinations for all or selected modules
+./install --help                 # Show usage and examples
+./install --list-modules         # Describe each module
+./install --list-paths           # List all destinations (also --list)
+./install --list-paths vim tmux  # Show destinations for selected modules
 ./install --dry-run              # Preview changes
 ./install -i                     # Select modules interactively, same as --menu
 ./install                        # Install git, vim, tmux, bin and shell

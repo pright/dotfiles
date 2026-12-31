@@ -2,18 +2,55 @@
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")" && pwd -P)
 config="$HOME/.config/dotfiles"
-fail() { echo "[FAIL] $*" >&2; exit 1; }
-usage() {
-    echo 'Usage: ./install [--check|--list|--dry-run] [--migrate] [--no-plugins] [-i | git vim tmux bin shell ...]'
-    echo '       ./install [--upgrade] [--check|--list|--dry-run] tools|rg|clangd|ruff|zoxide|delta|tmux-bin'
-    echo 'Use -i or --menu instead of module names to select targets interactively.'
-    echo 'Default: git vim tmux bin shell. tools includes rg, clangd, ruff, zoxide and delta.'
-    echo 'Use --list to show all destinations including optional tools, or specify modules.'
-    echo 'Git identities are optional. Run ./install git to add missing identities. Press Enter to skip.'
-}
-
 defaults=(git vim tmux bin shell)
 tools=(rg clangd ruff zoxide delta)
+module_names=("${defaults[@]}" "${tools[@]}" tmux-bin)
+
+fail() { echo "[FAIL] $*" >&2; exit 1; }
+show_modules() {
+    echo 'Module names (separate names with spaces)'
+    printf '  %-29s %s\n' \
+        "${defaults[*]}" 'Default modules' \
+        "${tools[*]}" 'Optional tools (grouped as "tools")' \
+        tmux-bin 'tmux executable (use tmux for settings)'
+}
+usage() {
+    printf 'Usage: ./install [options] [module ...]\n\n'
+    show_modules
+    cat <<'EOF'
+
+Install dotfiles
+  ./install                     Set up the default modules
+  ./install vim tmux rg         Set up Vim and tmux, add ripgrep if missing
+  ./install -i                  Choose modules interactively (also --menu)
+  ./install --upgrade tools     Install or upgrade tools to pinned versions
+
+Preview or check without changing files
+  ./install --list-modules      Describe each module
+  ./install --list-paths        List install paths (also --list)
+  ./install --dry-run           Preview changes (add -i to choose modules)
+  ./install --check             Verify links, dependencies and plugins
+
+Other options
+  --no-plugins                  Skip Vim and tmux plugins
+  --migrate                     Migrate old links and Bash startup entries
+  -h, --help                    Show this help
+EOF
+}
+
+select_module() {
+    local name
+    for name in "${module_names[@]}"; do
+        if [[ $name == "$1" ]]; then
+            modules[$name]=1
+            return
+        fi
+    done
+    echo "[FAIL] Unknown module: $1" >&2
+    show_modules >&2
+    exit 1
+}
+
 declare -A modules=()
 migrate=false plugins=true mode=install upgrade=false menu=false
 for arg in "$@"; do
@@ -22,14 +59,15 @@ for arg in "$@"; do
         --migrate) migrate=true ;;
         --dry-run) mode=preview ;;
         --check) mode=check ;;
-        --list) mode=list ;;
+        --list-modules) . "$root/tools/menu.sh"; list_modules; exit 0 ;;
+        --list-paths|--list) mode=list ;;
         --no-plugins) plugins=false ;;
         --upgrade) upgrade=true ;;
         --help|-h) usage; exit 0 ;;
-        git|vim|tmux|tmux-bin|bin|shell|rg|clangd|ruff|zoxide|delta) modules[$arg]=1 ;;
         tools) for name in "${tools[@]}"; do modules[$name]=1; done ;;
         utils) modules[bin]=1 ;;  # Previous CLI name
-        *) usage >&2; fail "Unknown option or module: $arg" ;;
+        -*) fail "Unknown option: $arg. Run ./install --help." ;;
+        *) select_module "$arg" ;;
     esac
 done
 if $menu; then
@@ -42,10 +80,10 @@ prompt_git=true
 if (( ${#modules[@]} == 0 )); then
     # A normal reinstall should respect an earlier decision to skip either identity.
     if [[ -L $HOME/.gitconfig && $HOME/.gitconfig -ef $root/git/gitconfig ]]; then prompt_git=false; fi
-    for arg in "${defaults[@]}"; do modules[$arg]=1; done
     if [[ $mode == list ]]; then
-        modules[tmux-bin]=1
-        for name in "${tools[@]}"; do modules[$name]=1; done
+        for name in "${module_names[@]}"; do modules[$name]=1; done
+    else
+        for name in "${defaults[@]}"; do modules[$name]=1; done
     fi
 fi
 with_tools=false

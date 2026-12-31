@@ -47,7 +47,7 @@ def menu(keys, *args, size=(24, 80), answers=b""):
 with tempfile.TemporaryDirectory() as home:
     os.environ.update(HOME=home, XDG_CONFIG_HOME=home + "/.config", GIT_CONFIG_NOSYSTEM="1")
     default = subprocess.check_output([INSTALL, "--list", "git", "vim", "tmux", "bin", "shell"])
-    assert menu(b"\r", "-i", "--list") == default
+    assert menu(b"\r", "-i", "--list-paths") == default
     assert menu(b"ad\r", "--menu", "--list") == default
     assert menu(b"a\r", "-i", "--list") == subprocess.check_output([INSTALL, "--list"])
     plan = subprocess.check_output([INSTALL, "--dry-run", "git", "bin", "shell"])

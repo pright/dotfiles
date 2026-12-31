@@ -1,4 +1,29 @@
-# Sourced only for ./install -i. Keep the installation plan on stdout.
+# Shared by --list-modules and the interactive menu.
+declare -A descriptions=(
+    [git]='Git identity, aliases and ignore rules'
+    [vim]='Vim settings, plugins and snippets'
+    [tmux]='tmux settings, plugins and status line'
+    [bin]='Project indexing and Git scripts'
+    [shell]='Bash prompt, environment and PATH'
+    [rg]='Fast text search with ripgrep'
+    [clangd]='C and C++ language server'
+    [ruff]='Python linter and formatter'
+    [zoxide]='Jump to frequently used directories'
+    [delta]='Side-by-side Git diffs'
+    [tmux-bin]='Standalone tmux executable'
+)
+
+list_modules() {
+    local i name
+    echo 'Default modules'
+    for i in "${!module_names[@]}"; do
+        if (( i == ${#defaults[@]} )); then printf '\nOptional tools\n'; fi
+        name=${module_names[i]}
+        printf '  %-10s %s\n' "$name" "${descriptions[$name]}"
+    done
+    printf '\nUse "tools" for %s. Select tmux-bin separately.\n' "${tools[*]}"
+}
+
 menu_draw() {
     local i name mark pointer style heading width action=$mode
     local accent=$'\e[1;36m' reset=$'\e[0m' focus=$'\e[7m' green=$'\e[32m'
@@ -23,7 +48,7 @@ menu_draw() {
             if (( i >= ${#defaults[@]} )); then heading='Optional tools'; fi
             frame+=$'\e[K\n'"  $accent$heading$reset"$'\e[K\n'
         fi
-        name=${targets[i]}
+        name=${module_names[i]}
         mark=' ' pointer=' ' style=
         if [[ ${modules[$name]-} ]]; then mark=x style=$green; fi
         if (( i == cursor )); then pointer='>' style=$focus; fi
@@ -47,21 +72,7 @@ menu_close() {
 
 choose_modules() {
     [[ -t 0 && -t 2 ]] || fail 'Interactive selection requires a terminal. Pass module names instead.'
-    local -a targets=("${defaults[@]}" "${tools[@]}" tmux-bin)
-    local -A descriptions=(
-        [git]='Git identity, aliases and ignore rules'
-        [vim]='Vim settings, plugins and snippets'
-        [tmux]='tmux settings, plugins and status line'
-        [bin]='Project indexing and Git scripts'
-        [shell]='Bash prompt, environment and PATH'
-        [rg]='Fast text search with ripgrep'
-        [clangd]='C and C++ language server'
-        [ruff]='Python linter and formatter'
-        [zoxide]='Jump to frequently used directories'
-        [delta]='Side-by-side Git diffs'
-        [tmux-bin]='Standalone tmux executable'
-    )
-    local total=${#targets[@]} cursor=0 first=0 resize=1 rows cols name key next
+    local total=${#module_names[@]} cursor=0 first=0 resize=1 rows cols name key next
     for name in "${defaults[@]}"; do modules[$name]=1; done
     trap menu_close EXIT
     trap 'exit 130' INT
@@ -82,11 +93,11 @@ choose_modules() {
             j) cursor=$(( (cursor + 1) % total )) ;;
             k) cursor=$(( (cursor + total - 1) % total )) ;;
             ' ')
-                name=${targets[cursor]}
+                name=${module_names[cursor]}
                 if [[ ${modules[$name]-} ]]; then unset 'modules[$name]'; else modules[$name]=1; fi ;;
             a)
                 if (( ${#modules[@]} == total )); then modules=()
-                else for name in "${targets[@]}"; do modules[$name]=1; done; fi ;;
+                else for name in "${module_names[@]}"; do modules[$name]=1; done; fi ;;
             d)
                 modules=()
                 for name in "${defaults[@]}"; do modules[$name]=1; done ;;

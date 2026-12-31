@@ -12,7 +12,10 @@ cd ~/dotfiles
 首次安装 Git 模块时，依次提示填写默认身份和个人身份。只用一个身份时填第一项即可。两项都可按回车跳过。普通重装不会再问，运行 `./install git` 可补填缺少的身份。
 
 ```sh
-./install --list                 # 所有安装路径，支持指定模块
+./install --help                 # 查看用法和示例
+./install --list-modules         # 查看模块名及用途
+./install --list-paths           # 查看所有安装路径，兼容 --list
+./install --list-paths vim tmux  # 只查看指定模块的安装路径
 ./install --dry-run              # 只预览待执行的操作
 ./install -i                     # 交互多选，等同于 --menu
 ./install                        # git vim tmux bin shell
