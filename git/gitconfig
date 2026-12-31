@@ -13,6 +13,8 @@
 	conflictstyle = diff3
 [mergetool]
 	prompt = false
+[rerere]
+	enabled = true
 [alias]
 	# Fallback when ~/.local/bin is not on PATH.
 	pub = "!\"$HOME/.local/bin/git-pub\""

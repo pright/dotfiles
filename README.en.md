@@ -38,7 +38,9 @@ For new scripts, plugins or links, rerun the affected modules, for example `./in
 
 Both `./install git` and `./install bin` install `~/.local/bin/git-pub`. The Git module alone makes `git pub` work without a PATH change. Use `git clsm` to clone a repository with its submodules.
 
-With `fetch.prune` enabled, Git removes stale references according to the remote's fetch refspec. For a repository with custom mappings, use `git config --local fetch.prune false` to opt out. If you rebase often, try `git config --local rerere.enabled true` to reuse recorded conflict resolutions.
+With `fetch.prune` enabled, Git removes stale references according to the remote's fetch refspec. For a repository with custom mappings, use `git config --local fetch.prune false` to opt out.
+
+With `rerere.enabled` on by default, Git records conflict resolutions in each repository and tries to reuse them during merges and rebases. Review the result with `git diff` before staging it with `git add`. To opt out in the current repository, run `git config --local rerere.enabled false`.
 
 - `~/.gitconfig-local` holds the default identity for this machine and can also hold private URL mappings.
 - `~/.config/dotfiles/git-personal` optionally overrides the default for the installed dotfiles checkout, its linked worktrees and repositories under `~/personal/`.

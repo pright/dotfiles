@@ -226,6 +226,7 @@ grep -Fxq '# Keep this' "$HOME/.config/dotfiles"/bashrc.before.*
 [[ -z $(git config user.name) ]]
 [[ $(git config alias.clsm) == 'clone --recurse-submodules' ]]
 [[ $(git config --bool fetch.prune) == true ]]
+[[ $(git config --bool rerere.enabled) == true ]]
 # An external delta should be used as-is, including on upgrades.
 printf '#!/bin/sh\necho "delta 0.21.2"\n' > "$work/tools/delta"
 chmod +x "$work/tools/delta"

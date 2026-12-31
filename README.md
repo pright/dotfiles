@@ -38,7 +38,9 @@ cd ~/dotfiles
 
 `./install git` 和 `./install bin` 都会安装 `~/.local/bin/git-pub`。单装 Git 时无需配置 PATH。`git clsm` 克隆仓库及子模块。
 
-默认启用 `fetch.prune`，按远程的 fetch 映射清理过期引用。使用自定义映射的仓库可按需执行 `git config --local fetch.prune false`。频繁 rebase 的仓库可单独试用 `git config --local rerere.enabled true`。
+默认启用 `fetch.prune`，按远程的 fetch 映射清理过期引用。使用自定义映射的仓库可按需执行 `git config --local fetch.prune false`。
+
+默认启用 `rerere.enabled`。Git 会在每个仓库中记录冲突解决方案，合并或变基时遇到相同冲突会尝试复用。用 `git diff` 检查结果，确认后再用 `git add` 暂存。要在当前仓库关闭此功能，运行 `git config --local rerere.enabled false`。
 
 - `~/.gitconfig-local` 保存本机默认身份，也可保存内部地址映射。
 - `~/.config/dotfiles/git-personal` 可选。仅在安装这套配置的 dotfiles 仓库及其关联工作树、`~/personal/` 下的仓库中覆盖默认身份。
