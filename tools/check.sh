@@ -71,6 +71,33 @@ if $with_tools; then
 fi
 (( missing == 0 )) || fail 'Install missing dependencies for these modules first.'
 
+check_tmux_server() {
+    local client version server
+    client=$(command -v tmux || :)
+    if selected tmux-bin; then
+        if [[ ! $client -ef $HOME/.local/bin/tmux ]]; then
+            warn 'tmux PATH' 'Put ~/.local/bin first on PATH to use the installed tmux.'
+        fi
+        client="$HOME/.local/bin/tmux"
+    fi
+    version=$("$client" -V)
+    if ! selected tmux-bin; then ok tmux "$client ($version)"; fi
+
+    # -N prevents startup. A stale socket and a missing socket are both normal.
+    if server=$(LC_ALL=C timeout 3 "$client" -N display-message -p '#{version}' 2>&1); then
+        if [[ $server == "${version#tmux }" ]]; then
+            ok 'tmux server' "$server"
+        else
+            warn 'tmux server' "$server differs from client ${version#tmux }. Use a matching client to attach."
+        fi
+    else
+        case "$server" in
+            'no server running on '*|'error connecting to '*' (No such file or directory)') return 0 ;;
+        esac
+        warn 'tmux server' "Cannot query with $version (${server:-no response}). Check the client version."
+    fi
+}
+
 check_installed() {
     local name report level detail
     if (( link_count )); then
@@ -98,16 +125,14 @@ check_installed() {
             done <<< "$report"
         else bad 'Vim plugins' 'check :PlugStatus'; fi
     fi
-    if selected tmux; then
-        if ! selected tmux-bin; then ok tmux "$(command -v tmux) ($(tmux -V))"; fi
-        if $plugins; then
-            local absent=()
-            while read -r name; do
-                [[ -d "$HOME/.tmux/plugins/$name" ]] || absent+=("$name")
-            done < <(sed -n "s|^set -g @plugin '.*/\([^']*\)'|\1|p" "$root/tmux/tmux.conf")
-            if (( ${#absent[@]} )); then bad 'tmux plugins' "missing ${absent[*]}"
-            else ok 'tmux plugins' 'plugin directories found'; fi
-        fi
+    if selected tmux || selected tmux-bin; then check_tmux_server; fi
+    if selected tmux && $plugins; then
+        local absent=()
+        while read -r name; do
+            [[ -d "$HOME/.tmux/plugins/$name" ]] || absent+=("$name")
+        done < <(sed -n "s|^set -g @plugin '.*/\([^']*\)'|\1|p" "$root/tmux/tmux.conf")
+        if (( ${#absent[@]} )); then bad 'tmux plugins' "missing ${absent[*]}"
+        else ok 'tmux plugins' 'plugin directories found'; fi
     fi
     (( missing == 0 )) || fail 'Run ./install for the missing modules.'
 }

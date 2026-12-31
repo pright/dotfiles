@@ -12,7 +12,7 @@ for tool in rg ctags cscope tmux; do
     path=$(type -P "$tool") || { echo "Missing $tool" >&2; exit 1; }
     ln -s "$path" "$work/tools/$tool"
 done
-export HOME="$work/home" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config"
+export HOME="$work/home" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" TMUX_TMPDIR="$work"
 export PATH="$work/tools:/usr/bin:/bin"
 mkdir -p "$HOME/config/vimrc" "$HOME/bin" "$HOME/work/repo"
 cd "$work"

@@ -29,7 +29,7 @@ cd ~/dotfiles
 
 在仓库根目录运行 `git pull --ff-only`。已有脚本和配置通过软链接更新，通常无需重装。重启 Vim、新开 Bash 或在 tmux 中按 `Ctrl-b R` 加载相应配置。
 
-新增脚本、插件或链接时，运行对应模块的安装命令，例如 `./install bin` 或 `./install vim tmux`。可用 `./install --check` 检查安装状态。
+新增脚本、插件或链接时，运行对应模块的安装命令，例如 `./install bin` 或 `./install vim tmux`。可用 `./install --check` 检查安装状态。升级 tmux 后，`./install tmux --check` 可检查客户端与运行中的服务版本是否一致。
 
 ## Git 与 Gerrit
 

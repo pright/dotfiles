@@ -31,13 +31,28 @@ refuse tmux-bin --upgrade
 [[ $(readlink "$link") == "$work/bin/tmux" ]]
 old="$HOME/.local/opt/tmux-3.2a"
 mkdir -p "$old/bin"
-printf '#!/bin/sh\n[ "$1" = -V ] && echo "tmux 3.2a"\n' > "$old/bin/tmux"
+cat > "$old/bin/tmux" <<'EOF'
+#!/bin/sh
+case "$*" in
+    -V) echo 'tmux 3.2a' ;;
+    '-N display-message -p #{version}')
+        case "$TEST_SERVER" in
+            none) echo 'no server running on /tmp/test' >&2; exit 1 ;;
+            missing) echo 'error connecting to /tmp/test (No such file or directory)' >&2; exit 1 ;;
+            error) echo 'server exited unexpectedly' >&2; exit 1 ;;
+            *) echo "$TEST_SERVER" ;;
+        esac ;;
+    *) exit 2 ;;
+esac
+EOF
 chmod +x "$old/bin/tmux"
 ln -sfn "$old/bin/tmux" "$link"
 refuse tmux-bin --upgrade
 touch "$old/.dotfiles"
-run tmux-bin --check > "$work/check"
+TEST_SERVER=3.2a run tmux-bin --check > "$work/check"
 grep -Fq '3.2a (managed)' "$work/check"
+grep -q '^\[WARN\].*tmux PATH' "$work/check"
+grep -q '^\[OK\].*tmux server.*3.2a' "$work/check"
 run tmux-bin >/dev/null
 run tmux-bin --upgrade --dry-run > "$work/plan"
 version=$(awk '/^Install tmux / {print $3}' "$work/plan")
@@ -48,4 +63,17 @@ echo corrupt > "$XDG_CACHE_HOME/dotfiles/tmux-$version-linux-$arch.tar.gz"
 refuse tmux-bin tmux --upgrade
 [[ ! -e "$HOME/download-attempted" && ! -e "$HOME/.tmux.conf" ]]
 [[ $(readlink "$link") == "$old/bin/tmux" && ! -e "$HOME/.local/opt/tmux-$version" ]]
+(
+    export PATH="$HOME/.local/bin:$PATH"
+    run tmux >/dev/null
+    for state in none missing; do
+        TEST_SERVER=$state run tmux --check > "$work/check"
+        if grep -q 'tmux server' "$work/check"; then exit 1; fi
+    done
+    TEST_SERVER=3.8a run tmux --check > "$work/check"
+    grep -q '^\[WARN\].*tmux server.*3.8a.*client 3.2a' "$work/check"
+    TEST_SERVER=error run tmux tmux-bin --check > "$work/check"
+    grep -q '^\[WARN\].*server exited unexpectedly' "$work/check"
+    if grep -q 'tmux PATH' "$work/check"; then exit 1; fi
+)
 echo 'tmux-bin selection, version checks, ownership and failed upgrades passed.'

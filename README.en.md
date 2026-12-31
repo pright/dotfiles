@@ -29,7 +29,7 @@ The Bash installer creates symlinks and stops if a file or an unrelated link occ
 
 Run `git pull --ff-only` from the repository root. Existing scripts and settings update through symlinks, so you can usually skip reinstallation. Restart Vim, open a new Bash session or press `Ctrl-b R` in tmux to reload the relevant settings.
 
-For new scripts, plugins or links, rerun the affected modules, for example `./install bin` or `./install vim tmux`. Run `./install --check` to check the installation.
+For new scripts, plugins or links, rerun the affected modules, for example `./install bin` or `./install vim tmux`. Run `./install --check` to check the installation. After a tmux upgrade, `./install tmux --check` compares the client version with the running server.
 
 ## Git and Gerrit
 

@@ -13,8 +13,10 @@ Requires tmux 3.2+, Git and Bash. Optional: `fzf` for the menu, `xsel` for X11.
 
 Only `tmux-bin` installs the [official Linux build](https://github.com/tmux/tmux-builds)
 for x86_64 or ARM64. Put `~/.local/bin` first on PATH and run `hash -r` in Bash.
-Use `tmux -V` for the client and `tmux display -p '#{version}'` for the running server.
-Existing sessions keep their server version until they end.
+Run `./install tmux --check` to compare the client on PATH with the running
+server. Existing sessions keep their server version after an upgrade. If
+attach fails, try the matching client, such as `/usr/bin/tmux attach` for a
+server started with the system binary. Finish your sessions before restarting.
 
 The configuration assumes terminals reporting `xterm-256color` support RGB,
 even when SSH omits `COLORTERM`. Detach and reattach after reloading to pick
